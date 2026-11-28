@@ -39,6 +39,7 @@ Progress is saved to your local app data folder (`~/.local/share/ByteGPU/save.js
 | Ctrl + C / X / V | Copy, cut and paste parts |
 | Ctrl + D | Duplicate the selection |
 | Delete | Remove the selected parts |
+| Share / import buttons | Copy the board as a code, or import a code from the clipboard |
 | Shift + click | Place several of the same part |
 | Scroll / Home | Zoom / fit the board to the view |
 | Esc | Pause menu |

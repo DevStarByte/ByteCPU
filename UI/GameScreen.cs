@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Data;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -239,13 +240,19 @@ public sealed class GameScreen : UserControl
             redoButton.IsEnabled = canvas.CanRedo;
         };
 
+        var copyCode = new Button { Width = 30, Height = 30, Padding = new Thickness(0), MinHeight = 0 };
+        var pasteCode = new Button { Width = 30, Height = 30, Padding = new Thickness(0), MinHeight = 0 };
+        Setup(copyCode, "share-2", "Copy this board as a code to share", CopyCode);
+        Setup(pasteCode, "download", "Import a board from a code on your clipboard", PasteCode);
+        copyCode.IsEnabled = pasteCode.IsEnabled = true;
+
         var history = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 2,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(12, 0, 0, 0),
-            Children = { undoButton, redoButton },
+            Children = { undoButton, redoButton, new Border { Width = 1, Height = 18, Margin = new Thickness(6, 0), Background = Tokens.BorderStrong, VerticalAlignment = VerticalAlignment.Center }, copyCode, pasteCode },
         };
         DockPanel.SetDock(history, Dock.Right);
         return new DockPanel { Children = { history, parts } };
@@ -358,6 +365,77 @@ public sealed class GameScreen : UserControl
     {
         clockTimer.Stop();
         playIcon.Kind = "play";
+    }
+
+    IClipboard? Clipboard => TopLevel.GetTopLevel(this)?.Clipboard;
+
+    /// <summary>Puts the board on the clipboard as a share code.</summary>
+    async void CopyCode()
+    {
+        if (Clipboard is not { } clipboard) return;
+        string code = ShareCode.Encode(current, canvas.Circuit, save);
+        await clipboard.SetTextAsync(code);
+        Sound.Play(Sfx.UiSelect);
+        ShowResult(true, "Code copied", $"Paste it anywhere to share this board. Anyone with the level open can import it with the import button. It's {code.Length} characters long.");
+        resultDetail.IsVisible = false;
+    }
+
+    /// <summary>Replaces the board with one from a share code on the clipboard (undo brings yours back).</summary>
+    async void PasteCode()
+    {
+        if (running || Clipboard is not { } clipboard) return;
+        var text = await clipboard.TryGetTextAsync();
+        var payload = ShareCode.Decode(text, out var error);
+        if (payload is null)
+        {
+            Sound.Play(Sfx.Fail);
+            ShowResult(false, "Can't import", error!);
+            return;
+        }
+        if (payload.Level != current.Id)
+        {
+            string where = Library.Levels.FirstOrDefault(l => l.Id == payload.Level)?.Title
+                           ?? (payload.Level.StartsWith("workshop:") ? $"the {payload.Level[9..]} chip in the workshop" : "another level");
+            Sound.Play(Sfx.Fail);
+            ShowResult(false, "Code is for another level", $"This code is for {where}. Open that first, then import it.");
+            return;
+        }
+
+        var skipped = ShareCode.AddChips(payload, save);
+        var board = new CircuitData
+        {
+            Nodes = payload.Nodes,
+            Wires = payload.Wires,
+            NextId = payload.Nodes.Count == 0 ? 1 : payload.Nodes.Max(n => n.Id) + 1,
+        };
+        if (!Library.IsValid(board, current))
+        {
+            Sound.Play(Sfx.Fail);
+            ShowResult(false, "Can't import", "The code's inputs and outputs don't match this level.");
+            return;
+        }
+
+        // Parts this player can't use here are left out (with their wires).
+        var available = Library.Available(current, save.Completed);
+        available.AddRange(Workshop.AvailableFor(save, current));
+        var dropped = board.Nodes.Where(n => !n.IsIO && !available.Contains(n.Type)).ToList();
+        foreach (var n in dropped) board.Remove(n);
+
+        canvas.AvailableParts = available;
+        BuildParts(available);
+        canvas.ReplaceBoard(board, Sfx.Place);
+        save.Save();
+
+        var notes = new List<string>();
+        if (dropped.Count > 0)
+            notes.Add($"{dropped.Count} part{(dropped.Count == 1 ? "" : "s")} you haven't unlocked here ({string.Join(", ", dropped.Select(n => n.Type).Distinct())}) {(dropped.Count == 1 ? "was" : "were")} left out.");
+        if (skipped.Count > 0)
+            notes.Add($"You already have a different chip called {string.Join(", ", skipped)}, so yours was kept.");
+        int added = payload.Chips.Count(c => !skipped.Contains(c.Name));
+        if (added > 0) notes.Add("Custom chips in the code were added to your workshop.");
+        ShowResult(dropped.Count == 0, "Board imported",
+            (notes.Count > 0 ? string.Join(" ", notes) + " " : "") + "Undo puts your previous board back.");
+        resultDetail.IsVisible = false;
     }
 
     static Border Chip(string text)

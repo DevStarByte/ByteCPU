@@ -185,6 +185,7 @@ public static class Overlays
                 Key("Ctrl + C / X / V", "Copy, cut and paste parts"),
                 Key("Ctrl + D", "Duplicate the selection"),
                 Key("Delete", "Remove the selected parts"),
+                Key("Share buttons", "Copy a board as a code, or import one"),
                 Key("Shift + click", "Place several of the same part"),
                 Key("Scroll / Home", "Zoom the board / fit it to the view"),
                 Key("Esc", "Pause menu"),

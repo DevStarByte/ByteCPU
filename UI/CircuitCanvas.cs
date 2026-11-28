@@ -233,15 +233,20 @@ public sealed class CircuitCanvas : Control
     }
 
     /// <summary>Replace the board with a fresh layout as one undoable step (Clear board).</summary>
-    public void ResetBoard(CircuitData fresh)
+    public void ResetBoard(CircuitData fresh) => ReplaceBoard(fresh, Sfx.Remove);
+
+    /// <summary>Swap in a whole board (clearing, importing a code) as one undoable step.</summary>
+    public void ReplaceBoard(CircuitData board, Sfx sound)
     {
         if (Locked) return;
         Record();
-        Circuit.Nodes = fresh.Nodes;
-        Circuit.Wires = fresh.Wires;
-        Circuit.NextId = fresh.NextId;
+        Circuit.Nodes = board.Nodes;
+        Circuit.Wires = board.Wires;
+        Circuit.NextId = board.NextId;
         selected.Clear();
-        Sound.Play(Sfx.Remove);
+        Sound.Play(sound);
+        autoFit = true;
+        FitView();
         Changed();
     }
 

@@ -54,6 +54,8 @@
   <SolidColorBrush x:Key="CustomPart" Color="{StaticResource CustomPartColor}" />
   <Color x:Key="WireLowColor">#2A3B4F</Color>
   <Color x:Key="WireGlowColor">#3300E5FF</Color>
+  <!-- Wire color tags the player can pick (C over a wire); 0 is the default cyan. -->
+  <Color x:Key="WireTagGreenColor">#4ADE80</Color>
   <SolidColorBrush x:Key="Pulse" Color="{StaticResource PulseColor}" />
 
   <SolidColorBrush x:Key="BgBase" Color="{StaticResource BgBaseColor}" />

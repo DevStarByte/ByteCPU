@@ -47,6 +47,9 @@ public static class Tokens
     public static readonly IBrush MemoryPart = GetBrush("MemoryPart");
     public static readonly IBrush WireLow = new SolidColorBrush(GetColor("WireLowColor"));
     public static readonly IBrush WireGlow = new SolidColorBrush(GetColor("WireGlowColor"));
+    /// <summary>Wire color tags, indexed by <see cref="Wire.Color"/> minus one.</summary>
+    public static readonly Color[] WireTags =
+        [GetColor("WarningColor"), GetColor("WireTagGreenColor"), GetColor("CustomPartColor"), GetColor("PulseColor")];
     public static readonly IBrush Scanlines = GetBrush("Scanlines");
 
     public static readonly FontFamily Display = GetFont("DisplayFont");

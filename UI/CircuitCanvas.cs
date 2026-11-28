@@ -155,6 +155,13 @@ public sealed class CircuitCanvas : Control
     static readonly IPen WireHighPen = new Pen(Tokens.Accent, 2, lineJoin: PenLineJoin.Miter);
     static readonly IPen WireGlowPen = new Pen(Tokens.WireGlow, 8, lineJoin: PenLineJoin.Round);
     static readonly IPen WireHoverPen = new Pen(Tokens.TextPrimary, 2.5, lineJoin: PenLineJoin.Miter);
+    /// <summary>Pens for each wire color tag: dimmed when low, bright with a glow when high.</summary>
+    static readonly (IPen Low, IPen High, IPen Glow)[] WireTagPens = Tokens.WireTags.Select(c => (
+        (IPen)new Pen(new SolidColorBrush(c, 0.4), 2, lineJoin: PenLineJoin.Miter),
+        (IPen)new Pen(new SolidColorBrush(c), 2, lineJoin: PenLineJoin.Miter),
+        (IPen)new Pen(new SolidColorBrush(c, 0.2), 8, lineJoin: PenLineJoin.Round))).ToArray();
+    static (IPen Low, IPen High, IPen Glow)? WireTag(int color) =>
+        color >= 1 && color <= WireTagPens.Length ? WireTagPens[color - 1] : null;
     static readonly IPen WireDraftPen = new Pen(Tokens.AccentHover, 1.5, new DashStyle([4, 3], 0));
     static readonly Typeface DisplayBold = new(Tokens.Display, FontStyle.Normal, FontWeight.Bold);
     static readonly Typeface DisplaySemi = new(Tokens.Display, FontStyle.Normal, FontWeight.SemiBold);
@@ -295,7 +302,7 @@ public sealed class CircuitCanvas : Control
         {
             Nodes = parts.Select(n => new Node { Id = n.Id, Type = n.Type, X = n.X, Y = n.Y }).ToList(),
             Wires = Circuit.Wires.Where(w => ids.Contains(w.FromNode) && ids.Contains(w.ToNode))
-                .Select(w => new Wire { FromNode = w.FromNode, FromPin = w.FromPin, ToNode = w.ToNode, ToPin = w.ToPin }).ToList(),
+                .Select(w => new Wire { FromNode = w.FromNode, FromPin = w.FromPin, ToNode = w.ToNode, ToPin = w.ToPin, Color = w.Color }).ToList(),
         };
     }
 
@@ -347,7 +354,7 @@ public sealed class CircuitCanvas : Control
         }
         foreach (var w in data.Wires)
             if (map.TryGetValue(w.FromNode, out var f) && map.TryGetValue(w.ToNode, out var t))
-                Circuit.Wires.Add(new Wire { FromNode = f, FromPin = w.FromPin, ToNode = t, ToPin = w.ToPin });
+                Circuit.Wires.Add(new Wire { FromNode = f, FromPin = w.FromPin, ToNode = t, ToPin = w.ToPin, Color = w.Color });
         Sound.Play(Sfx.Place);
         Changed();
     }
@@ -962,6 +969,10 @@ public sealed class CircuitCanvas : Control
                 else if (hoverWire is not null) DeleteWire(hoverWire);
                 e.Handled = true;
                 break;
+            case Key.C when !Locked && !shift && hoverWire is not null:
+                CycleColor(hoverWire);
+                e.Handled = true;
+                break;
             case Key.Escape when selected.Count > 0:
                 selected.Clear();
                 InvalidateVisual();
@@ -980,7 +991,9 @@ public sealed class CircuitCanvas : Control
         var (o, i) = a.Output ? (a, b) : (b, a);
         Record();
         Circuit.Wires.RemoveAll(w => w.ToNode == i.Node.Id && w.ToPin == i.Pin); // an input takes one wire
-        Circuit.Wires.Add(new Wire { FromNode = o.Node.Id, FromPin = o.Pin, ToNode = i.Node.Id, ToPin = i.Pin });
+        // A new branch takes the color its output pin's other wires already have.
+        int color = Circuit.Wires.FirstOrDefault(w => w.FromNode == o.Node.Id && w.FromPin == o.Pin)?.Color ?? 0;
+        Circuit.Wires.Add(new Wire { FromNode = o.Node.Id, FromPin = o.Pin, ToNode = i.Node.Id, ToPin = i.Pin, Color = color });
         Sound.Play(Sfx.Connect);
         Changed();
     }
@@ -1004,6 +1017,18 @@ public sealed class CircuitCanvas : Control
         Changed();
     }
 
+    /// <summary>Steps the color of a wire and every other wire from the same output pin. Logic is unchanged, so tests stay.</summary>
+    void CycleColor(Wire w)
+    {
+        int next = (w.Color + 1) % (Tokens.WireTags.Length + 1);
+        Record();
+        foreach (var x in Circuit.Wires)
+            if (x.FromNode == w.FromNode && x.FromPin == w.FromPin) x.Color = next;
+        Sound.Play(Sfx.UiMove);
+        InvalidateVisual();
+        LayoutChanged?.Invoke();
+    }
+
     // ---------- rendering ----------
 
     static FormattedText Text(string s, Typeface face, double size, IBrush brush) =>
@@ -1025,14 +1050,15 @@ public sealed class CircuitCanvas : Control
                 var from = Circuit.Nodes.Find(n => n.Id == w.FromNode)!;
                 bool on = OutValue(from, w.FromPin);
                 var geo = Polyline(Trace(a, b));
+                var tag = WireTag(w.Color);
                 if (w == hoverWire) ctx.DrawGeometry(null, WireHoverPen, geo);
                 else if (on)
                 {
-                    ctx.DrawGeometry(null, WireGlowPen, geo);
-                    ctx.DrawGeometry(null, WireHighPen, geo);
+                    ctx.DrawGeometry(null, tag?.Glow ?? WireGlowPen, geo);
+                    ctx.DrawGeometry(null, tag?.High ?? WireHighPen, geo);
                     if (FlowEnabled) DrawFlow(ctx, Trace(a, b));
                 }
-                else ctx.DrawGeometry(null, WireLowPen, geo);
+                else ctx.DrawGeometry(null, tag?.Low ?? WireLowPen, geo);
             }
 
             if (drag == DragMode.Wire)
@@ -1066,7 +1092,7 @@ public sealed class CircuitCanvas : Control
                 ? "Click more pins to connect this wire to them. Let go of Ctrl to finish."
                 : PlacingType is not null
                 ? paletteOver ? $"Release to drop {PlacingType}." : $"Click to place {PlacingType}. Hold Shift to place several. Right-click or Esc cancels."
-                : "Drag pin to pin to wire (hold Ctrl to keep wiring). Drag empty space to select. Right-click removes, right-drag pans. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a note to edit it.";
+                : "Drag pin to pin to wire (hold Ctrl to keep wiring). Drag empty space to select. Right-click removes, right-drag pans. C over a wire colors it. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a note to edit it.";
             var ht = Text(hint, UiFace, 11.5, Tokens.TextMuted);
             ctx.DrawText(ht, new Point(16, bounds.Height - ht.Height - 12));
         }

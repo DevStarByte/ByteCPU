@@ -19,6 +19,9 @@ public sealed class Wire
     public int FromPin { get; set; }
     public int ToNode { get; set; }
     public int ToPin { get; set; }
+    /// <summary>Player-picked color tag, 0 for the default. Shared by every wire from the same output pin.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Color { get; set; }
 }
 
 /// <summary>A text label on the board.</summary>

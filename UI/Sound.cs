@@ -2,7 +2,7 @@ using Silk.NET.OpenAL;
 
 namespace ByteGPU.UI;
 
-public enum Sfx { FlipUp, FlipDown, OutputUp, OutputDown, CasePass, CaseFail, Pass, Fail, Place, Connect, Remove, UiMove, UiSelect, UiBack, Coin, Clock }
+public enum Sfx { FlipUp, FlipDown, OutputUp, OutputDown, CasePass, CaseFail, Pass, Fail, Place, Connect, Remove, UiMove, UiSelect, UiBack, Coin, Clock, Achievement }
 
 /// <summary>
 /// Tiny synthesiser + OpenAL player. Every effect is generated in code at startup (no audio files).
@@ -136,6 +136,14 @@ public static unsafe class Sound
         yield return (Sfx.Coin, Render(0.09, t =>
             0.35 * Math.Sin(2 * Math.PI * 2093 * t) * Env(t, 0.001, 0.025)
             + 0.2 * Math.Sin(2 * Math.PI * 3136 * t) * Env(t, 0.001, 0.015)));
+        // Achievement unlocked: a quick, bright two-note sparkle.
+        yield return (Sfx.Achievement, Render(0.6, t =>
+        {
+            double s = 0.3 * Triangle(t, 1046.5) * Env(t, 0.003, 0.08);
+            double t2 = t - 0.09;
+            if (t2 > 0) s += 0.32 * Triangle(t2, 1567.98) * Env(t2, 0.003, 0.25) + 0.1 * Math.Sin(2 * Math.PI * 3135.96 * t2) * Env(t2, 0.003, 0.12);
+            return s;
+        }));
         // A clock tick on the board: a short, low woodblock click.
         yield return (Sfx.Clock, Render(0.05, t => 0.4 * Blip(t, 660, 0.008) + 0.15 * Click(t)));
         // Per-case ticks while a test run plays back.

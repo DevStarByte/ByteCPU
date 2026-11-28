@@ -122,6 +122,8 @@ public sealed class CircuitCanvas : Control
     static CircuitData? clipboard;
 
     public bool CanUndo => undo.Count > 0;
+    /// <summary>Raised after an undo (for the "Second thoughts" counter).</summary>
+    public event Action? Undone;
     public bool CanRedo => redo.Count > 0;
     public event Action? HistoryChanged;
 
@@ -224,6 +226,7 @@ public sealed class CircuitCanvas : Control
         undo.RemoveAt(undo.Count - 1);
         Restore(s);
         Sound.Play(Sfx.UiBack);
+        Undone?.Invoke();
     }
 
     public void Redo()

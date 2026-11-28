@@ -20,6 +20,14 @@ public sealed class MainWindow : Window
     readonly CareerScreen career;
     readonly GameScreen game;
     readonly Panel overlayLayer = new();
+    readonly StackPanel toasts = new()
+    {
+        Spacing = 10,
+        Margin = new Thickness(20),
+        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+        IsHitTestVisible = false,
+    };
     readonly Stack<Control> overlays = new();
     Control? currentScreen;
 
@@ -35,7 +43,9 @@ public sealed class MainWindow : Window
         ApplySettings();
         Workshop.RegisterAll(save);
         Career.Migrate(save);
+        Achievements.Evaluate(save, notify: false); // grant what older saves already earned, without pop-ups
         save.Save();
+        Achievements.Unlocked += ShowToast;
 
         title = new TitleScreen(save);
         career = new CareerScreen(save);
@@ -45,6 +55,7 @@ public sealed class MainWindow : Window
         title.TutorialChosen += () => ShowCareer(CareerScreen.Mode.Tutorial);
         title.ContractsChosen += () => ShowCareer(CareerScreen.Mode.Contracts);
         title.WorkshopChosen += () => ShowCareer(CareerScreen.Mode.Workshop);
+        title.AchievementsChosen += () => ShowCareer(CareerScreen.Mode.Achievements);
         career.NewChipChosen += ShowNewChip;
         career.ChipChosen += ShowChipActions;
         title.SandboxChosen += () => Play(Library.Levels.First(l => l.IsSandbox));
@@ -69,7 +80,7 @@ public sealed class MainWindow : Window
             s.IsVisible = false;
             s.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220) }];
         }
-        Content = new Panel { Children = { screens, overlayLayer } };
+        Content = new Panel { Children = { screens, overlayLayer, toasts } };
 
         var direct = startLevel is null ? null : Library.Levels.FirstOrDefault(l => l.Id == startLevel);
         if (direct is not null) Play(direct);
@@ -87,6 +98,8 @@ public sealed class MainWindow : Window
             case "tutorial": ShowCareer(CareerScreen.Mode.Tutorial); break;
             case "contracts": ShowCareer(CareerScreen.Mode.Contracts); break;
             case "workshop": ShowCareer(CareerScreen.Mode.Workshop); break;
+            case "achievements": ShowCareer(CareerScreen.Mode.Achievements); break;
+            case "toast": ShowToast(Achievements.All[0]); break;
             case "newchip": ShowCareer(CareerScreen.Mode.Workshop); ShowNewChip(); break;
             case var w when w.StartsWith("chip:"):
                 Play(Workshop.LevelFor(save.CustomChips.First(c => c.Name == w[5..])));
@@ -261,6 +274,38 @@ public sealed class MainWindow : Window
                 board: () => ShowCareer(CareerScreen.Mode.Contracts),
                 stay: CloseOverlay));
         }
+    }
+
+    /// <summary>"Achievement unlocked" pop-up in the top-right corner; it fades away after a few seconds.</summary>
+    void ShowToast(Achievement a)
+    {
+        var icon = new Icon { Kind = a.Icon, Size = 22, Foreground = Tokens.Accent, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+                              Margin = new Thickness(0, 2, 14, 0), Effect = (Avalonia.Media.IEffect?)Application.Current!.FindResource("GlowAccent") };
+        var title = new TextBlock { Text = a.Title };
+        title.Classes.Add("heading");
+        var desc = new TextBlock { Text = a.Description, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        desc.Classes.Add("muted");
+        desc.Classes.Add("small");
+        var text = new StackPanel { Spacing = 2, Children = { GameScreen.Meta("Achievement unlocked"), title, desc } };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        row.Children.Add(icon);
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+
+        var card = new CyberPanel
+        {
+            Cut = 10,
+            Width = 340,
+            Opacity = 0,
+            Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(250) }],
+            Child = new Border { Padding = new Thickness(16, 12, 16, 14), Child = row },
+        };
+        card.Classes.Add("key");
+        toasts.Children.Add(card);
+        Sound.Play(Sfx.Achievement);
+        Dispatcher.UIThread.Post(() => card.Opacity = 1, DispatcherPriority.Render);
+        DispatcherTimer.RunOnce(() => card.Opacity = 0, TimeSpan.FromSeconds(4.5));
+        DispatcherTimer.RunOnce(() => toasts.Children.Remove(card), TimeSpan.FromSeconds(5));
     }
 
     // ---------- settings & input ----------

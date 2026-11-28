@@ -23,7 +23,7 @@ public sealed class TitleScreen : UserControl
     readonly StackPanel content;
     int demoStep;
 
-    public event Action? ContinueChosen, TutorialChosen, ContractsChosen, WorkshopChosen, SandboxChosen, HowToChosen, SettingsChosen, QuitChosen;
+    public event Action? ContinueChosen, TutorialChosen, ContractsChosen, WorkshopChosen, AchievementsChosen, SandboxChosen, HowToChosen, SettingsChosen, QuitChosen;
 
     public TitleScreen(SaveGame save)
     {
@@ -138,6 +138,7 @@ public sealed class TitleScreen : UserControl
             ToolTip.SetShowOnDisabled(workshop, true);
         }
         menu.Add("Sandbox", () => SandboxChosen?.Invoke());
+        menu.Add("Achievements", () => AchievementsChosen?.Invoke(), $"{save.Achievements.Count}/{Achievements.All.Length}");
         menu.Add("How to play", () => HowToChosen?.Invoke());
         menu.Add("Settings", () => SettingsChosen?.Invoke());
         menu.Add("Quit", () => QuitChosen?.Invoke());

@@ -141,6 +141,11 @@ public sealed class GameScreen : UserControl
             RefreshLive();
         };
         canvas.LayoutChanged += save.Save;
+        canvas.Undone += () => Achievements.Count(save, "undos");
+        canvas.Ticked += () =>
+        {
+            if (canvas.TickCount > 0) Achievements.Count(save, "ticks");
+        };
 
         pauseButton.Classes.Add("icon");
         pauseButton.Classes.Add("ghost");
@@ -275,6 +280,10 @@ public sealed class GameScreen : UserControl
         save.Save();
         Sound.Play(Sfx.Pass);
         int cost = Library.Chips[current.Title].Cost;
+        var saved = save.CustomChips.First(c => c.Name == current.Title);
+        Achievements.Evaluate(save);
+        if (saved.Uses.Count > 0) Achievements.Unlock(save, "chipception");
+        if (saved.StateBits > 0) Achievements.Unlock(save, "total-recall");
         ShowResult(true, existed ? $"{current.Title} updated" : $"{current.Title} saved",
             existed
                 ? $"Every board and chip that uses it now runs the new version. It costs {cost} cr per part."
@@ -406,6 +415,7 @@ public sealed class GameScreen : UserControl
         editingNote = null;
         noteEditor.IsVisible = false;
         if (keep) canvas.SetNoteText(note, noteBox.Text ?? "");
+        if (keep && !string.IsNullOrWhiteSpace(noteBox.Text)) Achievements.Unlock(save, "margin-notes");
         canvas.DiscardEmptyNote(note);
         canvas.Focus();
     }
@@ -424,6 +434,7 @@ public sealed class GameScreen : UserControl
         if (Clipboard is not { } clipboard) return;
         string code = ShareCode.Encode(current, canvas.Circuit, save);
         await clipboard.SetTextAsync(code);
+        Achievements.Unlock(save, "pass-it-on");
         Sound.Play(Sfx.UiSelect);
         ShowResult(true, "Code copied", $"Paste it anywhere to share this board. Anyone with the level open can import it with the import button. It's {code.Length} characters long.");
         resultDetail.IsVisible = false;
@@ -483,6 +494,7 @@ public sealed class GameScreen : UserControl
             notes.Add($"You already have a different chip called {string.Join(", ", skipped)}, so yours was kept.");
         int added = payload.Chips.Count(c => !skipped.Contains(c.Name));
         if (added > 0) notes.Add("Custom chips in the code were added to your workshop.");
+        Achievements.Unlock(save, "borrowed");
         ShowResult(dropped.Count == 0, "Board imported",
             (notes.Count > 0 ? string.Join(" ", notes) + " " : "") + "Undo puts your previous board back.");
         resultDetail.IsVisible = false;
@@ -1406,6 +1418,15 @@ public sealed class GameScreen : UserControl
             BuildNav();
             readBest.Text = save.Best[current.Id].ToString();
             Passed?.Invoke(new LevelPassed(current, used, firstClear, creditsBefore, Career.Credits(save), cost, profit, previousProfit));
+
+            Achievements.Evaluate(save);
+            if (current.Kind == LevelKind.Contract)
+            {
+                if (cost * 2 <= current.Budget) Achievements.Unlock(save, "under-budget");
+                if (previousProfit is { } before && profit > before) Achievements.Unlock(save, "back-for-more");
+                var parts = canvas.Circuit.Nodes.Where(n => !n.IsIO).ToList();
+                if (parts.Count > 0 && parts.All(n => n.Type == "NAND")) Achievements.Unlock(save, "pure-nand");
+            }
         }
         else if (cycle)
         {

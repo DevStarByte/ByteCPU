@@ -14,7 +14,7 @@ namespace ByteGPU.UI;
 /// </summary>
 public sealed class CareerScreen : UserControl
 {
-    public enum Mode { Tutorial, Contracts, Workshop }
+    public enum Mode { Tutorial, Contracts, Workshop, Achievements }
 
     readonly SaveGame save;
     readonly TextBlock heading = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
@@ -74,7 +74,25 @@ public sealed class CareerScreen : UserControl
         body.Children.Clear();
         Button? focus = null, fallback = null;
 
-        if (mode == Mode.Workshop)
+        if (mode == Mode.Achievements)
+        {
+            heading.Text = "Achievements";
+            intro.Text = "Milestones from your career as a chip designer. Some are for progress, some reward clever or frugal builds, and a few are secret until you find them.";
+            statusIcon.Kind = "crown";
+            statusLabel.Text = "Unlocked";
+            statusValue.Text = $"{save.Achievements.Count}/{Achievements.All.Length}";
+            var unlocked = Section("Unlocked");
+            var locked = Section("Still to earn");
+            foreach (var a in Achievements.All)
+                (Achievements.Has(save, a.Id) ? unlocked : locked).Children.Add(AchievementCard(a));
+            if (unlocked.Children.Count == 0)
+            {
+                var none = new TextBlock { Text = "Nothing yet. Start the tutorial and the first one comes quickly." };
+                none.Classes.Add("muted");
+                unlocked.Children.Add(none);
+            }
+        }
+        else if (mode == Mode.Workshop)
         {
             heading.Text = "Chip workshop";
             intro.Text = "Design your own parts. Name a chip, choose its pins and build what's inside from the parts you have. Saved chips appear in your parts bar for contracts and the sandbox, priced at what their insides cost.";
@@ -207,6 +225,46 @@ public sealed class CareerScreen : UserControl
     {
         if (Career.Credits(save) < level.MinCredits) return Career.RankFor(level.MinCredits).Title;
         return level.Requires.Length > 0 ? "Needs earlier jobs" : "Locked";
+    }
+
+    Control AchievementCard(Achievement a)
+    {
+        bool has = save.Achievements.TryGetValue(a.Id, out var when);
+        bool secret = a.Hidden && !has;
+
+        var icon = new Icon { Kind = secret ? "lock" : a.Icon, Size = 18, Foreground = has ? Tokens.Accent : Tokens.TextFaint, HorizontalAlignment = HorizontalAlignment.Left };
+        Control corner = has
+            ? GameScreen.Meta(when.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture))
+            : new Panel();
+        var title = new TextBlock
+        {
+            Text = secret ? "Secret" : a.Title, FontFamily = Tokens.Display, FontSize = 17, FontWeight = FontWeight.SemiBold,
+            Foreground = has ? Tokens.TextPrimary : Tokens.TextSecondary, Margin = new Thickness(0, 8, 0, 2),
+        };
+        var desc = new TextBlock { Text = secret ? "Keep playing to discover this one." : a.Description, TextWrapping = TextWrapping.Wrap };
+        desc.Classes.Add("small");
+        desc.Classes.Add(has ? "subtitle" : "muted");
+
+        var stack = new StackPanel { Children = { GameScreen.Row(icon, corner), title, desc } };
+        if (!has && !secret && a.Progress is { } progress)
+        {
+            var (cur, target) = progress(save);
+            var bar = new ProgressBar { Minimum = 0, Maximum = target, Value = cur, Margin = new Thickness(0, 8, 0, 0) };
+            bar.Classes.Add("scan");
+            stack.Children.Add(GameScreen.Row(bar, GameScreen.WithMargin(GameScreen.Meta($"{cur}/{target}"), new Thickness(10, 8, 0, 0))));
+        }
+
+        return new Border
+        {
+            Width = 262,
+            MinHeight = 124,
+            Margin = new Thickness(0, 0, 12, 12),
+            Padding = new Thickness(14, 12),
+            Background = has ? Tokens.BgPanel : Tokens.BgSidebar,
+            BorderBrush = has ? Tokens.AccentDim : Tokens.BorderSubtle,
+            BorderThickness = new Thickness(1),
+            Child = stack,
+        };
     }
 
     Button NewChipCard()

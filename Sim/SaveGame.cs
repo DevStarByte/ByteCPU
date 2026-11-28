@@ -30,6 +30,10 @@ public sealed class SaveGame
     public int BoardDraws { get; set; }
     /// <summary>Chips the player designed in the workshop.</summary>
     public List<CustomChip> CustomChips { get; set; } = [];
+    /// <summary>Unlocked achievements and when.</summary>
+    public Dictionary<string, DateTime> Achievements { get; set; } = [];
+    /// <summary>Counters some achievements track (clock ticks, undos).</summary>
+    public Dictionary<string, int> Stats { get; set; } = [];
 
     static readonly string Dir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ByteGPU");

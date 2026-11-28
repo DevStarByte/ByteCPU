@@ -110,6 +110,7 @@ public static class Overlays
         var volumeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { volume, volumeValue } };
 
         var flow = Toggle(s.SignalFlow, v => s.SignalFlow = v);
+        var straight = Toggle(s.StraightWires, v => s.StraightWires = v);
 
         var speed = new ListBox { ItemsSource = new[] { "Normal", "Fast", "Instant" }, SelectedIndex = s.RunSpeed };
         speed.Classes.Add("segmented");
@@ -147,6 +148,7 @@ public static class Overlays
             Row("Sound effects", null, sound),
             Row("Volume", null, volumeRow),
             Row("Signal animation", "Dots flowing along live wires", flow),
+            Row("Straight wires", "Pin to pin in a straight line instead of routed traces", straight),
             Row("Test playback", "How fast a test run steps through cases", speed),
             Row("Fullscreen", "F11 also toggles it", fullscreen),
             Row("Updates", "Download new versions in the background", autoUpdate),

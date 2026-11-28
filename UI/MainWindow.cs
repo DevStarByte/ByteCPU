@@ -335,6 +335,7 @@ public sealed class MainWindow : Window
         Sound.Muted = !s.SoundOn;
         Sound.Volume = s.Volume / 100;
         CircuitCanvas.FlowEnabled = s.SignalFlow;
+        CircuitCanvas.StraightWires = s.StraightWires;
         WindowState = s.Fullscreen ? WindowState.FullScreen : WindowState.Normal;
     }
 

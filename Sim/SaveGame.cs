@@ -9,6 +9,8 @@ public sealed class GameSettings
     public double Volume { get; set; } = 80;
     /// <summary>Animated dots on live wires.</summary>
     public bool SignalFlow { get; set; } = true;
+    /// <summary>Draw wires as straight lines instead of routed PCB traces.</summary>
+    public bool StraightWires { get; set; }
     /// <summary>Test playback: 0 normal, 1 fast, 2 instant.</summary>
     public int RunSpeed { get; set; }
     public bool Fullscreen { get; set; }

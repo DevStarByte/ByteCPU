@@ -62,6 +62,9 @@ public sealed class CircuitCanvas : Control
     /// <summary>Global setting: animated dots on live wires.</summary>
     public static bool FlowEnabled { get; set; } = true;
 
+    /// <summary>Global setting: wires run straight from pin to pin instead of as routed traces.</summary>
+    public static bool StraightWires { get; set; }
+
     /// <summary>Show the control hints along the bottom edge.</summary>
     public bool ShowHints { get; set; } = true;
 
@@ -596,6 +599,7 @@ public sealed class CircuitCanvas : Control
     /// </summary>
     static List<Point> Trace(Point a, Point b)
     {
+        if (StraightWires) return [a, b];
         const double lead = 18;
         List<Point> corners;
         if (b.X - a.X >= lead * 2)

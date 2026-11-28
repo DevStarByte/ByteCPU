@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -105,12 +106,27 @@ public sealed class CircuitCanvas : Control
     /// <summary>Keep fitting the circuit to the view on resize until the player pans or zooms.</summary>
     bool autoFit = true;
 
-    enum DragMode { None, Node, Wire, Pan }
+    enum DragMode { None, Node, Wire, Pan, Marquee }
     record struct PinRef(Node Node, int Pin, bool Output);
 
     DragMode drag;
     Node? dragNode;
-    Vector dragOffset;
+    Point dragAnchor, marqueeStart;
+    readonly Dictionary<int, Point> dragStart = [];
+    string? pendingMoveSnapshot;
+
+    // Selection, undo history and a clipboard shared by every level.
+    readonly HashSet<int> selected = [];
+    readonly List<string> undo = [], redo = [];
+    const int HistoryLimit = 100;
+    static CircuitData? clipboard;
+
+    public bool CanUndo => undo.Count > 0;
+    public bool CanRedo => redo.Count > 0;
+    public event Action? HistoryChanged;
+
+    /// <summary>Part types allowed on this board; pasted parts outside this set are dropped.</summary>
+    public IReadOnlyCollection<string> AvailableParts { get; set; } = [];
     Point pressScreen, mouseScreen, mouseWorld;
     bool moved;
     PinRef wireStart;
@@ -155,9 +171,165 @@ public sealed class CircuitCanvas : Control
         hoverWire = null;
         hoverPin = null;
         drag = DragMode.None;
+        selected.Clear();
+        undo.Clear();
+        redo.Clear();
+        HistoryChanged?.Invoke();
         autoFit = true;
         if (Bounds.Width > 0) FitView();
         Recompute();
+    }
+
+    // ---------- undo / redo ----------
+
+    static string Snapshot(CircuitData c) => JsonSerializer.Serialize(c);
+
+    /// <summary>Call before every edit so it can be undone.</summary>
+    void Record() => PushUndo(Snapshot(Circuit));
+
+    void PushUndo(string snapshot)
+    {
+        undo.Add(snapshot);
+        if (undo.Count > HistoryLimit) undo.RemoveAt(0);
+        redo.Clear();
+        HistoryChanged?.Invoke();
+    }
+
+    /// <summary>Puts a snapshot back into the same circuit object (the save holds a reference to it).</summary>
+    void Restore(string snapshot)
+    {
+        var c = JsonSerializer.Deserialize<CircuitData>(snapshot)!;
+        Circuit.Nodes = c.Nodes;
+        Circuit.Wires = c.Wires;
+        Circuit.NextId = c.NextId;
+        selected.Clear();
+        hoverNode = null;
+        hoverWire = null;
+        hoverPin = null;
+        Changed();
+        HistoryChanged?.Invoke();
+    }
+
+    public void Undo()
+    {
+        if (Locked || undo.Count == 0) return;
+        redo.Add(Snapshot(Circuit));
+        var s = undo[^1];
+        undo.RemoveAt(undo.Count - 1);
+        Restore(s);
+        Sound.Play(Sfx.UiBack);
+    }
+
+    public void Redo()
+    {
+        if (Locked || redo.Count == 0) return;
+        undo.Add(Snapshot(Circuit));
+        var s = redo[^1];
+        redo.RemoveAt(redo.Count - 1);
+        Restore(s);
+        Sound.Play(Sfx.UiSelect);
+    }
+
+    /// <summary>Replace the board with a fresh layout as one undoable step (Clear board).</summary>
+    public void ResetBoard(CircuitData fresh)
+    {
+        if (Locked) return;
+        Record();
+        Circuit.Nodes = fresh.Nodes;
+        Circuit.Wires = fresh.Wires;
+        Circuit.NextId = fresh.NextId;
+        selected.Clear();
+        Sound.Play(Sfx.Remove);
+        Changed();
+    }
+
+    // ---------- selection & clipboard ----------
+
+    IEnumerable<Node> SelectedParts => Circuit.Nodes.Where(n => selected.Contains(n.Id) && !n.IsIO);
+
+    public void SelectAll()
+    {
+        selected.Clear();
+        foreach (var n in Circuit.Nodes.Where(n => !n.IsIO)) selected.Add(n.Id);
+        InvalidateVisual();
+    }
+
+    public void DeleteSelection()
+    {
+        var parts = SelectedParts.ToList();
+        if (Locked || parts.Count == 0) return;
+        Record();
+        foreach (var n in parts) Circuit.Remove(n);
+        selected.Clear();
+        Sound.Play(Sfx.Remove);
+        Changed();
+    }
+
+    /// <summary>The selected parts and the wires between them.</summary>
+    CircuitData? CopySelection()
+    {
+        var parts = SelectedParts.ToList();
+        if (parts.Count == 0) return null;
+        var ids = parts.Select(n => n.Id).ToHashSet();
+        return new CircuitData
+        {
+            Nodes = parts.Select(n => new Node { Id = n.Id, Type = n.Type, X = n.X, Y = n.Y }).ToList(),
+            Wires = Circuit.Wires.Where(w => ids.Contains(w.FromNode) && ids.Contains(w.ToNode))
+                .Select(w => new Wire { FromNode = w.FromNode, FromPin = w.FromPin, ToNode = w.ToNode, ToPin = w.ToPin }).ToList(),
+        };
+    }
+
+    public void Copy()
+    {
+        if (CopySelection() is not { } copy) return;
+        clipboard = copy;
+        Sound.Play(Sfx.UiMove);
+    }
+
+    public void Cut()
+    {
+        if (Locked || !SelectedParts.Any()) return;
+        Copy();
+        DeleteSelection();
+    }
+
+    /// <summary>Paste at the pointer when it's over the board, otherwise next to where the parts were copied.</summary>
+    public void Paste()
+    {
+        if (clipboard is null || clipboard.Nodes.Count == 0) return;
+        Point? at = IsPointerOver ? mouseWorld : null;
+        PasteData(clipboard, at);
+    }
+
+    /// <summary>Copy the selection right next to itself, leaving the clipboard alone.</summary>
+    public void Duplicate()
+    {
+        if (CopySelection() is { } copy) PasteData(copy, null);
+    }
+
+    /// <summary>Adds a copy of <paramref name="data"/> with fresh ids and selects it.</summary>
+    void PasteData(CircuitData data, Point? at)
+    {
+        if (Locked) return;
+        var nodes = data.Nodes.Where(n => AvailableParts.Count == 0 || AvailableParts.Contains(n.Type)).ToList();
+        if (nodes.Count == 0) return;
+
+        double minX = nodes.Min(n => n.X), minY = nodes.Min(n => n.Y);
+        var origin = at ?? new Point(minX + 48, minY + 48);
+        Record();
+        var map = new Dictionary<int, int>();
+        selected.Clear();
+        foreach (var n in nodes)
+        {
+            var added = Circuit.Add(n.Type, SnapTo(origin.X + n.X - minX), SnapTo(origin.Y + n.Y - minY));
+            map[n.Id] = added.Id;
+            selected.Add(added.Id);
+        }
+        foreach (var w in data.Wires)
+            if (map.TryGetValue(w.FromNode, out var f) && map.TryGetValue(w.ToNode, out var t))
+                Circuit.Wires.Add(new Wire { FromNode = f, FromPin = w.FromPin, ToNode = t, ToPin = w.ToPin });
+        Sound.Play(Sfx.Place);
+        Changed();
     }
 
     public void Recompute()
@@ -374,6 +546,7 @@ public sealed class CircuitCanvas : Control
         if (PlacingType is { } type)
         {
             var s = NodeSize(new Node { Type = type });
+            Record();
             Circuit.Add(type, SnapTo(mouseWorld.X - s.Width / 2), SnapTo(mouseWorld.Y - s.Height / 2));
             Sound.Play(Sfx.Place);
             if (!e.KeyModifiers.HasFlag(KeyModifiers.Shift)) PlacingType = null;
@@ -388,18 +561,37 @@ public sealed class CircuitCanvas : Control
             return;
         }
 
+        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var node = HitNode(mouseWorld);
         if (node is not null)
         {
+            // Shift-click toggles a part in the selection; a plain click on an unselected part selects just it.
+            if (shift)
+            {
+                if (!selected.Remove(node.Id)) selected.Add(node.Id);
+            }
+            else if (!selected.Contains(node.Id))
+            {
+                selected.Clear();
+                selected.Add(node.Id);
+            }
+
             dragNode = node;
-            dragOffset = new Point(node.X, node.Y) - mouseWorld;
+            dragAnchor = mouseWorld;
+            dragStart.Clear();
+            foreach (var n in Circuit.Nodes.Where(n => selected.Contains(n.Id) || n == node))
+                dragStart[n.Id] = new Point(n.X, n.Y);
+            pendingMoveSnapshot = Snapshot(Circuit);
             Circuit.Nodes.Remove(node); // bring to front
             Circuit.Nodes.Add(node);
             StartDrag(DragMode.Node, e);
             return;
         }
 
-        StartDrag(DragMode.Pan, e);
+        // Empty space: drag a selection box (Shift adds to the current selection).
+        if (!shift) selected.Clear();
+        marqueeStart = mouseWorld;
+        StartDrag(DragMode.Marquee, e);
     }
 
     void StartDrag(DragMode mode, PointerEventArgs e)
@@ -424,9 +616,13 @@ public sealed class CircuitCanvas : Control
                 if (moved) autoFit = false;
                 break;
             case DragMode.Node when dragNode is not null:
-                var target = mouseWorld + dragOffset;
-                dragNode.X = SnapTo(target.X);
-                dragNode.Y = SnapTo(target.Y);
+                var d = mouseWorld - dragAnchor;
+                foreach (var n in Circuit.Nodes)
+                    if (dragStart.TryGetValue(n.Id, out var start))
+                    {
+                        n.X = SnapTo(start.X + d.X);
+                        n.Y = SnapTo(start.Y + d.Y);
+                    }
                 break;
             case DragMode.None:
                 hoverPin = HitPin(mouseWorld);
@@ -451,15 +647,26 @@ public sealed class CircuitCanvas : Control
             case DragMode.Wire:
                 if (HitPin(mouseWorld) is { } end) Connect(wireStart, end);
                 break;
+            case DragMode.Marquee:
+                var box = new Rect(marqueeStart, mouseWorld).Normalize();
+                if (moved)
+                    foreach (var n in Circuit.Nodes)
+                        if (box.Intersects(NodeRect(n))) selected.Add(n.Id);
+                break;
             case DragMode.Node when dragNode is not null:
-                if (!moved && dragNode.Type == "IN")
+                if (!moved && dragNode.Type == "IN" && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
                 {
                     LiveInputs[dragNode.Index] = !LiveInputs[dragNode.Index];
                     Sound.Play(LiveInputs[dragNode.Index] ? Sfx.FlipUp : Sfx.FlipDown);
                     Recompute();
                     InputsChanged?.Invoke();
                 }
-                else if (moved) LayoutChanged?.Invoke();
+                else if (moved)
+                {
+                    if (pendingMoveSnapshot is not null) PushUndo(pendingMoveSnapshot);
+                    LayoutChanged?.Invoke();
+                }
+                pendingMoveSnapshot = null;
                 break;
         }
         drag = DragMode.None;
@@ -482,6 +689,26 @@ public sealed class CircuitCanvas : Control
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        // Ctrl on Windows/Linux, Cmd on macOS.
+        bool cmd = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (cmd)
+        {
+            switch (e.Key)
+            {
+                case Key.Z when shift: Redo(); break;
+                case Key.Z: Undo(); break;
+                case Key.Y: Redo(); break;
+                case Key.A: SelectAll(); break;
+                case Key.C: Copy(); break;
+                case Key.X: Cut(); break;
+                case Key.V: Paste(); break;
+                case Key.D: Duplicate(); break;
+                default: return;
+            }
+            e.Handled = true;
+            return;
+        }
         switch (e.Key)
         {
             // Esc cancels placing here; otherwise it bubbles up and opens the pause menu.
@@ -491,8 +718,15 @@ public sealed class CircuitCanvas : Control
                 e.Handled = true;
                 break;
             case Key.Delete or Key.Back when !Locked:
-                if (hoverNode is { IsIO: false } n) DeleteNode(n);
+                if (SelectedParts.Any()) DeleteSelection();
+                else if (hoverNode is { IsIO: false } n) DeleteNode(n);
                 else if (hoverWire is not null) DeleteWire(hoverWire);
+                e.Handled = true;
+                break;
+            case Key.Escape when selected.Count > 0:
+                selected.Clear();
+                InvalidateVisual();
+                e.Handled = true;
                 break;
             case Key.Home:
                 autoFit = true;
@@ -505,6 +739,7 @@ public sealed class CircuitCanvas : Control
     {
         if (a.Output == b.Output || a.Node == b.Node) return;
         var (o, i) = a.Output ? (a, b) : (b, a);
+        Record();
         Circuit.Wires.RemoveAll(w => w.ToNode == i.Node.Id && w.ToPin == i.Pin); // an input takes one wire
         Circuit.Wires.Add(new Wire { FromNode = o.Node.Id, FromPin = o.Pin, ToNode = i.Node.Id, ToPin = i.Pin });
         Sound.Play(Sfx.Connect);
@@ -513,6 +748,8 @@ public sealed class CircuitCanvas : Control
 
     void DeleteNode(Node n)
     {
+        Record();
+        selected.Remove(n.Id);
         Circuit.Remove(n);
         Sound.Play(Sfx.Remove);
         hoverNode = null;
@@ -521,6 +758,7 @@ public sealed class CircuitCanvas : Control
 
     void DeleteWire(Wire w)
     {
+        Record();
         Circuit.Wires.Remove(w);
         Sound.Play(Sfx.Remove);
         hoverWire = null;
@@ -566,6 +804,12 @@ public sealed class CircuitCanvas : Control
 
             foreach (var n in Circuit.Nodes) DrawNode(ctx, n);
 
+            if (drag == DragMode.Marquee && moved)
+            {
+                var box = new Rect(marqueeStart, mouseWorld).Normalize();
+                ctx.DrawRectangle(Tokens.AccentMuted, new Pen(Tokens.Accent, 1 / zoom, new DashStyle([4, 3], 0)), box);
+            }
+
             if (PlacingType is { } t && IsPointerOver && drag == DragMode.None)
             {
                 var ghost = new Node { Type = t };
@@ -580,7 +824,7 @@ public sealed class CircuitCanvas : Control
         {
             string hint = PlacingType is not null
                 ? $"Click to place {PlacingType}. Hold Shift to place several. Right-click or Esc cancels."
-                : "Drag between pins to wire. Click an input to flip it. Right-click removes. Scroll to zoom, Home to fit.";
+                : "Drag pin to pin to wire. Drag empty space to select. Right-click removes, right-drag pans. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste.";
             var ht = Text(hint, UiFace, 11.5, Tokens.TextMuted);
             ctx.DrawText(ht, new Point(16, bounds.Height - ht.Height - 12));
         }
@@ -647,6 +891,9 @@ public sealed class CircuitCanvas : Control
     {
         var r = NodeRect(n);
         bool hover = !ghost && n == hoverNode;
+
+        if (!ghost && selected.Contains(n.Id))
+            ctx.DrawGeometry(Tokens.AccentMuted, new Pen(Tokens.Accent, 1.5), Tokens.Chamfer(r.Inflate(4), 11));
 
         if (n.IsIO) DrawTerminal(ctx, n, r, hover, ghost);
         else DrawDie(ctx, n, r, hover, ghost);

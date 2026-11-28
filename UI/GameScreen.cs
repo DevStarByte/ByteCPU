@@ -165,15 +165,11 @@ public sealed class GameScreen : UserControl
     }
 
     /// <summary>Clear the board back to the level's empty layout.</summary>
+    /// <summary>Clear the board back to the level's empty layout. Undo brings it back.</summary>
     public void Restart()
     {
         CancelRun();
-        save.Circuits[current.Id] = Library.NewCircuit(current);
-        Sound.Play(Sfx.Remove);
-        canvas.Load(current, save.Circuits[current.Id]);
-        save.Save();
-        resultPanel.IsVisible = false;
-        RefreshLive();
+        canvas.ResetBoard(Library.NewCircuit(current));
     }
 
     /// <summary>The lesson after the current one, if any.</summary>
@@ -198,6 +194,46 @@ public sealed class GameScreen : UserControl
     }
 
     public void FocusBoard() => canvas.Focus();
+
+
+    readonly Button undoButton = new() { Width = 30, Height = 30, Padding = new Thickness(0), MinHeight = 0 };
+    readonly Button redoButton = new() { Width = 30, Height = 30, Padding = new Thickness(0), MinHeight = 0 };
+
+    /// <summary>Parts on the left, undo / redo on the right.</summary>
+    Control PartsRow()
+    {
+        void Setup(Button b, string icon, string tip, Action act)
+        {
+            b.Classes.Add("icon");
+            b.Classes.Add("ghost");
+            b.Content = Follow(new Icon { Kind = icon, Size = 15 }, typeof(ContentPresenter));
+            b.IsEnabled = false;
+            ToolTip.SetTip(b, tip);
+            b.Click += (_, _) =>
+            {
+                act();
+                canvas.Focus();
+            };
+        }
+        Setup(undoButton, "undo-2", "Undo (Ctrl+Z)", canvas.Undo);
+        Setup(redoButton, "redo-2", "Redo (Ctrl+Shift+Z)", canvas.Redo);
+        canvas.HistoryChanged += () =>
+        {
+            undoButton.IsEnabled = canvas.CanUndo;
+            redoButton.IsEnabled = canvas.CanRedo;
+        };
+
+        var history = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(12, 0, 0, 0),
+            Children = { undoButton, redoButton },
+        };
+        DockPanel.SetDock(history, Dock.Right);
+        return new DockPanel { Children = { history, parts } };
+    }
 
     static Border Chip(string text)
     {
@@ -464,7 +500,7 @@ public sealed class GameScreen : UserControl
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(20, 10, 20, 6),
             Background = Tokens.BgSidebar,
-            Child = parts,
+            Child = PartsRow(),
         };
 
         var g = new Grid { RowDefinitions = new RowDefinitions("56,Auto,*") };
@@ -573,6 +609,7 @@ public sealed class GameScreen : UserControl
         foreach (var n in circuit.Nodes.Where(n => !n.IsIO && !available.Contains(n.Type)).ToList())
             circuit.Remove(n);
 
+        canvas.AvailableParts = available;
         canvas.Load(level, circuit);
 
         var lessons = Career.Lessons.ToList();

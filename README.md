@@ -31,6 +31,12 @@ Progress is saved to your local app data folder (`~/.local/share/ByteGPU/save.js
 | Drag from pin to pin | Connect a wire |
 | Click an input | Flip it between 0 and 1 |
 | Right-click | Remove a part or wire |
+| Drag empty space | Select parts (Shift adds to the selection) |
+| Right-drag | Pan the board |
+| Ctrl + Z / Ctrl + Shift + Z | Undo / redo |
+| Ctrl + C / X / V | Copy, cut and paste parts |
+| Ctrl + D | Duplicate the selection |
+| Delete | Remove the selected parts |
 | Shift + click | Place several of the same part |
 | Scroll / Home | Zoom / fit the board to the view |
 | Esc | Pause menu |

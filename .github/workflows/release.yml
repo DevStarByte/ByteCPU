@@ -85,9 +85,31 @@ jobs:
           # vX.Y.Z-beta.N tags are pre-releases: installed copies on the stable channel skip them
           pre=""
           [[ "$GITHUB_REF_NAME" == *-* ]] && pre="--prerelease"
+
+          # Only what players or the updater use: Velopack reads releases.<rid>.json and the .nupkg files.
+          # assets.*.json is vpk's own upload list; RELEASES-* is only for apps coming from Squirrel.
+          rm -f dist/assets.*.json dist/RELEASES-*
+
+          # Download links on top; GitHub's generated changelog goes below them
+          dl="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          cat > notes.md <<EOF
+          ## Downloads
+
+          | | Installer | No install |
+          |---|---|---|
+          | **Windows** | [ByteGPU-win-x64-Setup.exe]($dl/ByteGPU-win-x64-Setup.exe) | [Portable.zip]($dl/ByteGPU-win-x64-Portable.zip) |
+          | **macOS (Apple Silicon)** | [ByteGPU-osx-arm64-Setup.pkg]($dl/ByteGPU-osx-arm64-Setup.pkg) | [Portable.zip]($dl/ByteGPU-osx-arm64-Portable.zip) |
+          | **macOS (Intel)** | [ByteGPU-osx-x64-Setup.pkg]($dl/ByteGPU-osx-x64-Setup.pkg) | [Portable.zip]($dl/ByteGPU-osx-x64-Portable.zip) |
+          | **Linux** | [ByteGPU-linux-x64.AppImage]($dl/ByteGPU-linux-x64.AppImage) | Arch: \`sudo pacman -S bytegpu\` from [devstarbyte] |
+
+          Installed copies update themselves. The .nupkg and releases.*.json files are for the updater.
+
+          EOF
+
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "ByteGPU $GITHUB_REF_NAME" \
+            --notes-file notes.md \
             --generate-notes $pre
 
   # Hand the release to the [devstarbyte] pacman repo (DevStarByte/arch-repo). The PKGBUILDs live here in

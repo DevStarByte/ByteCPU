@@ -14,12 +14,21 @@ public sealed class CustomChip
     public CircuitData Source { get; set; } = new();
     /// <summary>Other custom chips used inside this one.</summary>
     public List<string> Uses { get; set; } = [];
+    /// <summary>
+    /// Bits of memory inside the chip. 0: <see cref="Table"/> holds output bits per input row.
+    /// Otherwise it is indexed by (state &lt;&lt; inputs) | row and holds output bits | next state &lt;&lt; 8.
+    /// </summary>
+    public int StateBits { get; set; }
+    /// <summary>Inputs that affect the outputs right away (memory chips only).</summary>
+    public int[] DirectInputs { get; set; } = [];
 }
 
 /// <summary>Creating, compiling and registering custom chips.</summary>
 public static class Workshop
 {
     public const int MaxPins = 8, MaxNameLength = 10, MaxPinLength = 8;
+    /// <summary>Memory a chip may hold, and the most inputs plus memory bits its table can cover.</summary>
+    public const int MaxStateBits = 6, MaxTableBits = 14;
 
     /// <summary>The editing session for a chip, as a level without tests.</summary>
     public static Level LevelFor(string name, string[] inputs, string[] outputs) => new()
@@ -45,6 +54,36 @@ public static class Workshop
     {
         var table = c.Table;
         int outs = c.Outputs.Length;
+        if (c.StateBits > 0)
+        {
+            int n = c.Inputs.Length;
+            int Index(bool[] ins, int state)
+            {
+                int row = 0;
+                for (int i = 0; i < ins.Length; i++) if (ins[i]) row |= 1 << i;
+                return (state << n) | row;
+            }
+            Library.Chips[c.Name] = new ChipSpec
+            {
+                Name = c.Name,
+                Inputs = c.Inputs,
+                Outputs = c.Outputs,
+                Category = ChipCategory.Custom,
+                Cost = c.Cost,
+                StateBits = c.StateBits,
+                DirectInputs = c.DirectInputs,
+                Next = (ins, state) => table[Index(ins, state)] >> 8,
+                StateEval = (ins, state) =>
+                {
+                    int bits = table[Index(ins, state)];
+                    var o = new bool[outs];
+                    for (int i = 0; i < outs; i++) o[i] = ((bits >> i) & 1) == 1;
+                    return o;
+                },
+                Eval = ins => new bool[outs],
+            };
+            return;
+        }
         Library.Chips[c.Name] = new ChipSpec
         {
             Name = c.Name,
@@ -68,32 +107,75 @@ public static class Workshop
 
     public static bool IsCustom(string type) => Library.Chips.TryGetValue(type, out var s) && s.Category == ChipCategory.Custom;
 
-    /// <summary>Turns a board into a chip: its truth table, its price and the custom chips it uses.</summary>
-    public static (int[] Table, int Cost, List<string> Uses, bool Cycle) Compile(CircuitData board, Level level)
+    public sealed record Compiled(int[] Table, int Cost, List<string> Uses, bool Cycle, int StateBits, int[] DirectInputs);
+
+    /// <summary>
+    /// Turns a board into a chip: its table, price and the custom chips it uses. Boards with memory are
+    /// tabulated for every combination of stored state and inputs.
+    /// </summary>
+    public static Compiled Compile(CircuitData board, Level level)
     {
-        var ev = new Evaluator(board, level);
-        int n = level.Inputs.Length;
-        var table = new int[1 << n];
-        for (int r = 0; r < table.Length; r++)
-        {
-            var o = ev.Run(Evaluator.Row(r, n));
-            int bits = 0;
-            for (int i = 0; i < o.Length; i++) if (o[i]) bits |= 1 << i;
-            table[r] = bits;
-        }
         var parts = board.Nodes.Where(x => !x.IsIO && Library.Chips.ContainsKey(x.Type)).ToList();
         int cost = parts.Sum(x => Library.Chips[x.Type].Cost);
         var uses = parts.Where(x => IsCustom(x.Type)).Select(x => x.Type).Distinct().ToList();
-        return (table, cost, uses, ev.HasCycle);
+        int n = level.Inputs.Length;
+
+        // Memory parts, each given a slice of the chip's state bits.
+        var memory = parts.Where(x => Library.Chips[x.Type].IsStateful).OrderBy(x => x.Id).ToList();
+        var offsets = new Dictionary<int, int>();
+        int k = 0;
+        foreach (var m in memory)
+        {
+            offsets[m.Id] = k;
+            k += Library.Chips[m.Type].StateBits;
+        }
+        if (k > MaxStateBits || n + k > MaxTableBits) return new Compiled([], cost, uses, false, k, []);
+
+        var table = new int[1 << (n + k)];
+        bool cycle = false;
+        for (int s = 0; s < 1 << k; s++)
+        {
+            var st = new Dictionary<int, int>();
+            foreach (var m in memory) st[m.Id] = (s >> offsets[m.Id]) & ((1 << Library.Chips[m.Type].StateBits) - 1);
+            var ev = new Evaluator(board, level, st);
+            for (int r = 0; r < 1 << n; r++)
+            {
+                var o = ev.Run(Evaluator.Row(r, n));
+                int bits = 0;
+                for (int i = 0; i < o.Length; i++) if (o[i]) bits |= 1 << i;
+                if (k > 0)
+                {
+                    int next = 0;
+                    foreach (var (id, v) in ev.NextState()) next |= v << offsets[id];
+                    bits |= next << 8;
+                }
+                table[(s << n) | r] = bits;
+            }
+            cycle |= ev.HasCycle;
+        }
+
+        // Which inputs change an output right away (for any stored state)?
+        var direct = new List<int>();
+        if (k > 0)
+            for (int i = 0; i < n; i++)
+            {
+                bool matters = false;
+                for (int idx = 0; idx < table.Length && !matters; idx++)
+                    matters = ((table[idx] ^ table[idx ^ (1 << i)]) & 0xFF) != 0;
+                if (matters) direct.Add(i);
+            }
+        return new Compiled(table, cost, uses, cycle, k, direct.ToArray());
     }
 
     /// <summary>Saves a chip from its workshop board, then rebuilds every chip that depends on it.</summary>
     public static string? Save(SaveGame save, Level level, CircuitData board)
     {
-        if (board.Nodes.Any(n => !n.IsIO && Library.Chips.TryGetValue(n.Type, out var s) && s.IsStateful))
-            return "Chips can't contain memory parts yet. Remove the REG, TOGGLE, HOLD and COUNT2 parts before saving.";
-        var (table, cost, uses, cycle) = Compile(board, level);
-        if (cycle) return "A trace loops back into its own chain. Remove it before saving.";
+        var compiled = Compile(board, level);
+        if (compiled.StateBits > MaxStateBits)
+            return $"This chip holds {compiled.StateBits} bits of memory. A chip can hold at most {MaxStateBits} (for example 6 REGs or 3 COUNT2s).";
+        if (level.Inputs.Length + compiled.StateBits > MaxTableBits)
+            return $"Too many inputs for this much memory: inputs plus memory bits can be at most {MaxTableBits}.";
+        if (compiled.Cycle) return "A trace loops back into its own chain without passing through memory. Remove it before saving.";
 
         var chip = save.CustomChips.FirstOrDefault(c => c.Name == level.Title);
         if (chip is null)
@@ -101,9 +183,11 @@ public static class Workshop
             chip = new CustomChip { Name = level.Title, Inputs = level.Inputs, Outputs = level.Outputs };
             save.CustomChips.Add(chip);
         }
-        chip.Table = table;
-        chip.Cost = cost;
-        chip.Uses = uses;
+        chip.Table = compiled.Table;
+        chip.Cost = compiled.Cost;
+        chip.Uses = compiled.Uses;
+        chip.StateBits = compiled.StateBits;
+        chip.DirectInputs = compiled.DirectInputs;
         chip.Source = Clone(board);
         Register(chip);
         RebuildDependents(save, chip.Name);
@@ -131,10 +215,12 @@ public static class Workshop
         while (pending.Count > 0)
         {
             var next = save.CustomChips.First(c => pending.Contains(c.Name) && !c.Uses.Any(pending.Contains));
-            var (table, cost, uses, _) = Compile(next.Source, LevelFor(next));
-            next.Table = table;
-            next.Cost = cost;
-            next.Uses = uses;
+            var compiled = Compile(next.Source, LevelFor(next));
+            next.Table = compiled.Table;
+            next.Cost = compiled.Cost;
+            next.Uses = compiled.Uses;
+            next.StateBits = compiled.StateBits;
+            next.DirectInputs = compiled.DirectInputs;
             Register(next);
             pending.Remove(next.Name);
         }

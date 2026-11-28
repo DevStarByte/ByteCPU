@@ -355,10 +355,10 @@ public static class Library
     public static List<string> Available(Level level, ISet<string> completed)
     {
         var list = new List<string> { "NAND" };
-        // Memory parts come with the memory chapter and are then usable in contracts and the sandbox
-        // (not in the basics lessons, and not in the workshop, whose chips are plain truth tables).
+        // Memory parts come with the memory chapter and are then usable in contracts, the sandbox and the workshop
+        // (not in the basics lessons).
         bool memory = Career.TutorialDone(completed) &&
-            (level.Kind == LevelKind.Lesson && level.Chapter == "Memory" || level.Kind is LevelKind.Contract or LevelKind.Sandbox);
+            (level.Kind == LevelKind.Lesson && level.Chapter == "Memory" || level.Kind is LevelKind.Contract or LevelKind.Sandbox or LevelKind.Workshop);
         if (memory) list.Add("REG");
         foreach (var l in Levels)
             if (l.Unlocks is { } u && completed.Contains(l.Id) && u != level.Unlocks)

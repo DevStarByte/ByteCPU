@@ -65,10 +65,21 @@ public sealed class Evaluator
             outs = [];
         else if (Library.Chips[node.Type] is { IsStateful: true } mem)
         {
-            // A memory part shows what it stored on the last tick; it doesn't look at its inputs now.
             int bits = state.TryGetValue(id, out var v) ? v : 0;
-            outs = new bool[mem.Outputs.Length];
-            for (int i = 0; i < outs.Length; i++) outs[i] = ((bits >> i) & 1) == 1;
+            if (mem.StateEval is { } eval)
+            {
+                // A custom chip with memory: only the inputs that reach its outputs right away are read now,
+                // so a loop through its memory is allowed, just like a loop through a REG.
+                var ins = new bool[mem.Inputs.Length];
+                foreach (int i in mem.DirectInputs) ins[i] = InputValue(id, i);
+                outs = eval(ins, bits);
+            }
+            else
+            {
+                // A memory part shows what it stored on the last tick; it doesn't look at its inputs now.
+                outs = new bool[mem.Outputs.Length];
+                for (int i = 0; i < outs.Length; i++) outs[i] = ((bits >> i) & 1) == 1;
+            }
         }
         else
         {

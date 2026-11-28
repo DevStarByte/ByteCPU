@@ -336,6 +336,7 @@ public sealed class GameScreen : UserControl
         {
             tickText.Text = $"tick {canvas.TickCount}";
             AdvanceCoach();
+            if (current.Kind == LevelKind.Workshop && !running) RefreshLive();
         };
         tickText.Margin = new Thickness(8, 0, 4, 0);
         tickText.Text = "tick 0";
@@ -1082,11 +1083,12 @@ public sealed class GameScreen : UserControl
             {
                 // The workshop shows what the chip does right now, for every input combination.
                 int n = current.Inputs.Length;
-                var ev = new Evaluator(canvas.Circuit, current);
+                // With memory on the board, the table shows what happens for what's stored right now.
+                var ev = new Evaluator(canvas.Circuit, current, canvas.State);
                 var rows = Enumerable.Range(0, 1 << n).Select(r => Evaluator.Row(r, n)).ToArray();
                 var outs = rows.Select(r => ev.Run(r)).ToArray();
                 table.Set(current.Inputs, current.Outputs, rows, null, outs);
-                tableMeta.Text = ev.HasCycle ? "loop!" : $"{rows.Length} rows";
+                tableMeta.Text = ev.HasCycle ? "loop!" : canvas.HasMemory ? $"memory at tick {canvas.TickCount}" : $"{rows.Length} rows";
                 UpdateLiveMarkers();
             }
             return;

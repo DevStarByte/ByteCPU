@@ -76,7 +76,11 @@ public static class Symbols
                 if (Library.Chips.TryGetValue(type, out var spec))
                 {
                     if (spec.Category == ChipCategory.Shader) ShaderPreview(ctx, spec, b, pen);
-                    else if (spec.Category == ChipCategory.Custom) Package(ctx, b, pen, fill);
+                    else if (spec.Category == ChipCategory.Custom)
+                    {
+                        Package(ctx, b, pen, fill);
+                        if (spec.IsStateful) ClockMark(ctx, b.Deflate(new Thickness(7, 2)), pen);
+                    }
                     else if (spec.Category == ChipCategory.Memory) FlipFlop(ctx, b, pen, fill, type switch
                     {
                         "TOGGLE" => "T",
@@ -147,6 +151,20 @@ public static class Symbols
         c.LineTo(b.BottomLeft);
         c.EndFigure(true);
         return g;
+    }
+
+    /// <summary>The clock-input triangle on the left edge of a block.</summary>
+    static void ClockMark(DrawingContext ctx, Rect body, IPen pen)
+    {
+        var g = new StreamGeometry();
+        using (var c = g.Open())
+        {
+            c.BeginFigure(new Point(body.X, body.Bottom - 13), false);
+            c.LineTo(new Point(body.X + 7, body.Bottom - 9));
+            c.LineTo(new Point(body.X, body.Bottom - 5));
+            c.EndFigure(false);
+        }
+        ctx.DrawGeometry(null, pen, g);
     }
 
     /// <summary>A flip-flop block: the clock input marked with the usual triangle on its left edge.</summary>

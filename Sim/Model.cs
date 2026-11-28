@@ -65,6 +65,14 @@ public sealed class ChipSpec
     public int StateBits { get; init; }
     public Func<bool[], int, int>? Next { get; init; }
     public bool IsStateful => Next is not null;
+
+    /// <summary>
+    /// Custom chips with memory: outputs from (inputs, state). Null for plain memory parts, whose
+    /// outputs are just their state bits.
+    /// </summary>
+    public Func<bool[], int, bool[]>? StateEval { get; init; }
+    /// <summary>The inputs that affect the outputs right away (the rest only change the stored state).</summary>
+    public int[] DirectInputs { get; init; } = [];
 }
 
 public enum LevelKind { Lesson, Contract, Sandbox, Workshop }

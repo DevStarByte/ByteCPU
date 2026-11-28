@@ -29,6 +29,7 @@ public sealed class MainWindow : Window
         IsHitTestVisible = false,
     };
     readonly Stack<Control> overlays = new();
+    Control? controlsCard; // the open Controls card, so F1 toggles it instead of stacking copies
     Control? currentScreen;
 
     public MainWindow(string? startLevel = null)
@@ -76,6 +77,7 @@ public sealed class MainWindow : Window
         career.ChipChosen += ShowChipActions;
         title.SandboxChosen += () => Play(Library.Levels.First(l => l.IsSandbox));
         title.HowToChosen += ShowHowTo;
+        title.ControlsChosen += ShowControls;
         title.SettingsChosen += ShowSettings;
         title.QuitChosen += Quit;
 
@@ -87,6 +89,7 @@ public sealed class MainWindow : Window
         career.BackChosen += ShowTitle;
 
         game.PauseRequested += ShowPause;
+        game.ControlsRequested += ShowControls;
         game.WorkshopRequested += () => ShowCareer(CareerScreen.Mode.Workshop);
         game.Passed += r => DispatcherTimer.RunOnce(() => ShowLevelComplete(r), TimeSpan.FromMilliseconds(650));
 
@@ -127,6 +130,7 @@ public sealed class MainWindow : Window
             case "pause": ShowPause(); break;
             case "settings": ShowSettings(); break;
             case "howto": ShowHowTo(); break;
+            case "controls": ShowControls(); break;
         }
     }
 
@@ -252,11 +256,19 @@ public sealed class MainWindow : Window
             game.FocusBoard();
         },
         howTo: ShowHowTo,
+        controls: ShowControls,
         settings: ShowSettings,
         mainMenu: ShowTitle,
         quit: Quit));
 
     void ShowHowTo() => PushOverlay(Overlays.HowTo(CloseOverlay));
+
+    void ShowControls()
+    {
+        if (controlsCard is not null && overlays.Contains(controlsCard)) return;
+        PushOverlay(Overlays.Controls(CloseOverlay));
+        controlsCard = overlays.Peek();
+    }
 
     void ShowSettings() => PushOverlay(Overlays.Settings(save.Settings,
         changed: () =>
@@ -358,6 +370,15 @@ public sealed class MainWindow : Window
             case Key.Escape when currentScreen == career:
                 Sound.Play(Sfx.UiBack);
                 ShowTitle();
+                e.Handled = true;
+                break;
+            case Key.F1 when overlays.TryPeek(out var top) && top == controlsCard:
+                CloseOverlay();
+                e.Handled = true;
+                break;
+            case Key.F1:
+                Sound.Play(Sfx.UiSelect);
+                ShowControls();
                 e.Handled = true;
                 break;
             case Key.F11:

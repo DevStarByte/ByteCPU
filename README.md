@@ -74,6 +74,7 @@ Progress is saved to your local app data folder (`~/.local/share/ByteGPU/save.js
 | Input | Action |
 | --- | --- |
 | Drag from pin to pin | Connect a wire |
+| Ctrl + drop on a pin | Connect and keep the wire for more pins |
 | Click an input | Flip it between 0 and 1 |
 | Right-click | Remove a part or wire |
 | Drag empty space | Select parts (Shift adds to the selection) |
@@ -88,6 +89,7 @@ Progress is saved to your local app data folder (`~/.local/share/ByteGPU/save.js
 | Shift + click | Place several of the same part |
 | Scroll / Home | Zoom / fit the board to the view |
 | Esc | Pause menu |
+| F1 | Show the controls in-game (also in the pause and title menus) |
 | F11 | Fullscreen |
 
 ## License

@@ -11,7 +11,7 @@ namespace ByteGPU.UI;
 /// <summary>A card shown above the current screen, plus what should get keyboard focus when it opens.</summary>
 public sealed record Overlay(Control Card, Action Focus);
 
-/// <summary>Builders for the pause menu, settings, how-to-play and level-complete cards.</summary>
+/// <summary>Builders for the pause menu, settings, controls, how-to-play and level-complete cards.</summary>
 public static class Overlays
 {
     static CyberPanel Card(double width, params Control[] children)
@@ -46,12 +46,13 @@ public static class Overlays
 
     // ---------- pause ----------
 
-    public static Overlay Pause(Level level, Action resume, Action restart, Action howTo, Action settings, Action mainMenu, Action quit)
+    public static Overlay Pause(Level level, Action resume, Action restart, Action howTo, Action controls, Action settings, Action mainMenu, Action quit)
     {
         var menu = new MenuList(compact: true);
         menu.Add("Resume", resume, "Esc");
         menu.Add("Restart level", restart);
         menu.Add("How to play", howTo);
+        menu.Add("Controls", controls, "F1");
         menu.Add("Settings", settings);
         menu.Add("Main menu", mainMenu);
         menu.Add("Quit game", quit);
@@ -162,6 +163,74 @@ public static class Overlays
         return new Overlay(card, () => sound.Focus());
     }
 
+    // ---------- controls ----------
+
+    /// <summary>Every mouse and keyboard control, shown in the Controls card and in How to play.</summary>
+    static readonly (string Keys, string Action)[] ControlList =
+    [
+        ("Pin to pin", "Drag to connect a wire"),
+        ("Ctrl + drop on a pin", "Connect and keep the wire for more pins"),
+        ("Click input", "Flip it between 0 and 1"),
+        ("Right-click", "Remove a part or wire"),
+        ("Drag empty space", "Select parts (Shift adds to the selection)"),
+        ("Right-drag", "Pan the board"),
+        ("Ctrl + Z / Shift + Z", "Undo / redo"),
+        ("Ctrl + C / X / V", "Copy, cut and paste parts"),
+        ("Ctrl + D", "Duplicate the selection"),
+        ("Delete", "Remove the selected parts"),
+        ("C over a wire", "Cycle the wire's color"),
+        ("Share buttons", "Copy a board as a code, or import one"),
+        ("Pencil button", "Add a note; double-click a note to edit it"),
+        ("Shift + click", "Place several of the same part"),
+        ("Scroll / Home", "Zoom the board / fit it to the view"),
+        ("Esc", "Pause menu"),
+        ("F1", "Show these controls"),
+        ("F11", "Fullscreen"),
+    ];
+
+    static Control KeyList()
+    {
+        // One grid for all rows so the action column lines up behind the widest key.
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowSpacing = 6 };
+        for (var i = 0; i < ControlList.Length; i++)
+        {
+            var (keys, action) = ControlList[i];
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            var kbd = new Border { Child = new TextBlock { Text = keys } };
+            kbd.Classes.Add("kbd");
+            var t = new TextBlock { Text = action, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 0) };
+            t.Classes.Add("subtitle");
+            Grid.SetRow(kbd, i);
+            Grid.SetRow(t, i);
+            Grid.SetColumn(t, 1);
+            grid.Children.Add(kbd);
+            grid.Children.Add(t);
+        }
+        return grid;
+    }
+
+    public static Overlay Controls(Action close)
+    {
+        var done = new Button { Content = "Got it", HorizontalAlignment = HorizontalAlignment.Right };
+        done.Classes.Add("primary");
+        done.Click += (_, _) => close();
+
+        var content = new StackPanel { Spacing = 16, Children = { Title("Controls"), KeyList(), done } };
+        var scroll = new ScrollViewer { Content = new Border { Padding = new Thickness(28, 24, 28, 26), Child = content } };
+        var card = new CyberPanel
+        {
+            Cut = 14,
+            Width = 520,
+            MaxHeight = 760,
+            Margin = new Thickness(0, 32),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = scroll,
+        };
+        card.Classes.Add("key");
+        return new Overlay(card, () => done.Focus());
+    }
+
     // ---------- how to play ----------
 
     public static Overlay HowTo(Action close)
@@ -178,45 +247,9 @@ public static class Overlays
             return g;
         }
 
-        Control Key(string keys, string action)
-        {
-            var kbd = new Border { Child = new TextBlock { Text = keys }, MinWidth = 96 };
-            kbd.Classes.Add("kbd");
-            var t = new TextBlock { Text = action, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
-            t.Classes.Add("subtitle");
-            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-            g.Children.Add(kbd);
-            Grid.SetColumn(t, 1);
-            g.Children.Add(t);
-            return g;
-        }
-
         var close1 = new Button { Content = "Got it", HorizontalAlignment = HorizontalAlignment.Right };
         close1.Classes.Add("primary");
         close1.Click += (_, _) => close();
-
-        var keys = new StackPanel
-        {
-            Spacing = 6,
-            Children =
-            {
-                Key("Pin to pin", "Drag to connect a wire"),
-                Key("Ctrl + drop on a pin", "Connect and keep the wire for more pins"),
-                Key("Click input", "Flip it between 0 and 1"),
-                Key("Right-click", "Remove a part or wire"),
-                Key("Drag empty space", "Select parts (Shift adds to the selection)"),
-                Key("Right-drag", "Pan the board"),
-                Key("Ctrl + Z / Shift + Z", "Undo / redo"),
-                Key("Ctrl + C / X / V", "Copy, cut and paste parts"),
-                Key("Ctrl + D", "Duplicate the selection"),
-                Key("Delete", "Remove the selected parts"),
-                Key("Share buttons", "Copy a board as a code, or import one"),
-                Key("Pencil button", "Add a note; double-click a note to edit it"),
-                Key("Shift + click", "Place several of the same part"),
-                Key("Scroll / Home", "Zoom the board / fit it to the view"),
-                Key("Esc", "Pause menu"),
-            },
-        };
 
         var content = new StackPanel
         {
@@ -233,7 +266,8 @@ public static class Overlays
                 Section("crown", "Achievements", "Milestones for your progress and for clever or frugal builds, a few of them secret. See them all from the main menu."),
                 Section("image", "Shaders", "For shader jobs your circuit runs once for every pixel of an 8×8 screen, given that pixel's X and Y. That is exactly what a GPU does, millions of times per frame."),
                 Section("briefcase", "Contracts", "Once the tutorial is done, clients post jobs on the contract board: fridges, coffee machines, lifts, game consoles. Delivered contracts pay credits, and credits raise your rank so bigger clients will hire you."),
-                keys,
+                Section("command", "Controls", "Press F1 at any time to see every mouse and keyboard control."),
+                KeyList(),
                 close1,
             },
         };

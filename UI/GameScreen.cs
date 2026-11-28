@@ -48,12 +48,14 @@ public sealed class GameScreen : UserControl
     readonly WrapPanel parts = new() { Orientation = Orientation.Horizontal };
     readonly Button muteButton = new() { Width = 28, Height = 28, Padding = new Thickness(0), MinHeight = 0, Margin = new Thickness(14, 0, 0, 0) };
     readonly Icon muteIcon = new() { Size = 14 };
-    readonly Button pauseButton = new() { Width = 28, Height = 28, Padding = new Thickness(0), MinHeight = 0, Margin = new Thickness(0, 0, 14, 0) };
+    readonly Button pauseButton = new() { Width = 28, Height = 28, Padding = new Thickness(0), MinHeight = 0, Margin = new Thickness(0, 0, 4, 0) };
+    readonly Button controlsButton = new() { Width = 28, Height = 28, Padding = new Thickness(0), MinHeight = 0, Margin = new Thickness(0, 0, 14, 0) };
 
     public Level Current => current;
     public bool IsRunning => running;
     /// <summary>The player asked for the pause menu (header button).</summary>
     public event Action? PauseRequested;
+    public event Action? ControlsRequested;
     public event Action<LevelPassed>? Passed;
     /// <summary>The player wants the chip workshop list (from a workshop session).</summary>
     public event Action? WorkshopRequested;
@@ -156,6 +158,12 @@ public sealed class GameScreen : UserControl
         pauseButton.Content = new Icon { Kind = "pause", Size = 14, Foreground = Tokens.TextSecondary };
         ToolTip.SetTip(pauseButton, "Menu (Esc)");
         pauseButton.Click += (_, _) => PauseRequested?.Invoke();
+
+        controlsButton.Classes.Add("icon");
+        controlsButton.Classes.Add("ghost");
+        controlsButton.Content = new Icon { Kind = "command", Size = 14, Foreground = Tokens.TextSecondary };
+        ToolTip.SetTip(controlsButton, "Controls (F1)");
+        controlsButton.Click += (_, _) => ControlsRequested?.Invoke();
 
         muteButton.Classes.Add("icon");
         muteButton.Classes.Add("ghost");
@@ -734,13 +742,15 @@ public sealed class GameScreen : UserControl
         crumbLevel.TextTrimming = TextTrimming.CharacterEllipsis;
         crumbLevel.VerticalAlignment = VerticalAlignment.Center;
         crumbSection.VerticalAlignment = VerticalAlignment.Center;
-        var crumbs = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,*"), Margin = new Thickness(0, 0, 16, 0), ClipToBounds = true };
+        var crumbs = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,Auto,*"), Margin = new Thickness(0, 0, 16, 0), ClipToBounds = true };
         crumbs.Children.Add(pauseButton);
-        Grid.SetColumn(crumbSection, 1);
+        Grid.SetColumn(controlsButton, 1);
+        crumbs.Children.Add(controlsButton);
+        Grid.SetColumn(crumbSection, 2);
         crumbs.Children.Add(crumbSection);
-        Grid.SetColumn(slash, 2);
+        Grid.SetColumn(slash, 3);
         crumbs.Children.Add(slash);
-        Grid.SetColumn(crumbLevel, 3);
+        Grid.SetColumn(crumbLevel, 4);
         crumbs.Children.Add(crumbLevel);
         var readouts = new StackPanel
         {

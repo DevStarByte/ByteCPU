@@ -21,10 +21,20 @@ public sealed class Wire
     public int ToPin { get; set; }
 }
 
+/// <summary>A text label on the board.</summary>
+public sealed class Note
+{
+    public int Id { get; set; }
+    public double X { get; set; }
+    public double Y { get; set; }
+    public string Text { get; set; } = "";
+}
+
 public sealed class CircuitData
 {
     public List<Node> Nodes { get; set; } = [];
     public List<Wire> Wires { get; set; } = [];
+    public List<Note> Notes { get; set; } = [];
     public int NextId { get; set; } = 1;
 
     public Node Add(string type, double x, double y, int index = 0)

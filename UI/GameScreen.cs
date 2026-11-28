@@ -240,6 +240,9 @@ public sealed class GameScreen : UserControl
             redoButton.IsEnabled = canvas.CanRedo;
         };
 
+        var addNote = new Button { Width = 30, Height = 30, Padding = new Thickness(0), MinHeight = 0 };
+        Setup(addNote, "pencil", "Add a note to the board", canvas.AddNote);
+        addNote.IsEnabled = true;
         var copyCode = new Button { Width = 30, Height = 30, Padding = new Thickness(0), MinHeight = 0 };
         var pasteCode = new Button { Width = 30, Height = 30, Padding = new Thickness(0), MinHeight = 0 };
         Setup(copyCode, "share-2", "Copy this board as a code to share", CopyCode);
@@ -252,7 +255,7 @@ public sealed class GameScreen : UserControl
             Spacing = 2,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(12, 0, 0, 0),
-            Children = { undoButton, redoButton, new Border { Width = 1, Height = 18, Margin = new Thickness(6, 0), Background = Tokens.BorderStrong, VerticalAlignment = VerticalAlignment.Center }, copyCode, pasteCode },
+            Children = { undoButton, redoButton, addNote, new Border { Width = 1, Height = 18, Margin = new Thickness(6, 0), Background = Tokens.BorderStrong, VerticalAlignment = VerticalAlignment.Center }, copyCode, pasteCode },
         };
         DockPanel.SetDock(history, Dock.Right);
         return new DockPanel { Children = { history, parts } };
@@ -362,6 +365,51 @@ public sealed class GameScreen : UserControl
         return clockBar;
     }
 
+    // ---------- note editor ----------
+
+    readonly TextBox noteBox = new() { Width = 280, MaxLength = 200, PlaceholderText = "Type a note, Enter to finish" };
+    readonly Border noteEditor = new();
+    Note? editingNote;
+
+    /// <summary>A text box that floats over the note being edited.</summary>
+    Control BuildNoteEditor()
+    {
+        noteEditor.HorizontalAlignment = HorizontalAlignment.Left;
+        noteEditor.VerticalAlignment = VerticalAlignment.Top;
+        noteEditor.IsVisible = false;
+        noteEditor.Child = noteBox;
+        noteBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter) { FinishNote(true); e.Handled = true; }
+            else if (e.Key == Avalonia.Input.Key.Escape) { FinishNote(false); e.Handled = true; }
+        };
+        noteBox.LostFocus += (_, _) => FinishNote(true);
+        canvas.NoteEditRequested += note =>
+        {
+            editingNote = note;
+            var p = canvas.ToScreen(note.X, note.Y);
+            noteEditor.Margin = new Thickness(Math.Max(8, p.X), Math.Max(8, p.Y), 0, 0);
+            noteBox.Text = note.Text;
+            noteEditor.IsVisible = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                noteBox.Focus();
+                noteBox.SelectAll();
+            }, DispatcherPriority.Background);
+        };
+        return noteEditor;
+    }
+
+    void FinishNote(bool keep)
+    {
+        if (editingNote is not { } note) return;
+        editingNote = null;
+        noteEditor.IsVisible = false;
+        if (keep) canvas.SetNoteText(note, noteBox.Text ?? "");
+        canvas.DiscardEmptyNote(note);
+        canvas.Focus();
+    }
+
     void StopClock()
     {
         clockTimer.Stop();
@@ -407,7 +455,8 @@ public sealed class GameScreen : UserControl
         {
             Nodes = payload.Nodes,
             Wires = payload.Wires,
-            NextId = payload.Nodes.Count == 0 ? 1 : payload.Nodes.Max(n => n.Id) + 1,
+            Notes = payload.Notes,
+            NextId = payload.Nodes.Select(n => n.Id).Concat(payload.Notes.Select(n => n.Id)).DefaultIfEmpty(0).Max() + 1,
         };
         if (!Library.IsValid(board, current))
         {
@@ -735,7 +784,7 @@ public sealed class GameScreen : UserControl
                 coachDots,
             },
         };
-        var board = new Panel { Children = { canvas, coachCard, BuildClockBar() } };
+        var board = new Panel { Children = { canvas, coachCard, BuildClockBar(), BuildNoteEditor() } };
         Grid.SetRow(board, 2);
         g.Children.Add(board);
         return g;

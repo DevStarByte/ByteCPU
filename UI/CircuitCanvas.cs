@@ -106,7 +106,7 @@ public sealed class CircuitCanvas : Control
     /// <summary>Keep fitting the circuit to the view on resize until the player pans or zooms.</summary>
     bool autoFit = true;
 
-    enum DragMode { None, Node, Wire, Pan, Marquee }
+    enum DragMode { None, Node, Wire, Pan, Marquee, Note }
     record struct PinRef(Node Node, int Pin, bool Output);
 
     DragMode drag;
@@ -133,6 +133,10 @@ public sealed class CircuitCanvas : Control
     Node? hoverNode;
     Wire? hoverWire;
     PinRef? hoverPin;
+    Note? dragNote, hoverNote;
+
+    /// <summary>The player wants to type into a note (new, or double-clicked).</summary>
+    public event Action<Note>? NoteEditRequested;
 
     // Pens and faces are built once from tokens.
     static readonly IPen GridMinorPen = new Pen(new SolidColorBrush(Color.Parse("#0B6FA8D3")), 1);
@@ -404,7 +408,7 @@ public sealed class CircuitCanvas : Control
     public void FitView()
     {
         if (Circuit.Nodes.Count == 0 || Bounds.Width <= 0) return;
-        var box = Circuit.Nodes.Select(NodeRect).Aggregate((a, b) => a.Union(b)).Inflate(new Thickness(48, 48, 48, 72));
+        var box = Circuit.Nodes.Select(NodeRect).Concat(Circuit.Notes.Select(NoteRect)).Aggregate((a, b) => a.Union(b)).Inflate(new Thickness(48, 48, 48, 72));
         zoom = Math.Clamp(Math.Min(Bounds.Width / box.Width, Bounds.Height / box.Height), 0.3, 1.5);
         pan = new Vector(
             (Bounds.Width - box.Width * zoom) / 2 - box.X * zoom,
@@ -459,6 +463,87 @@ public sealed class CircuitCanvas : Control
     }
 
     Point ToWorld(Point p) => new((p.X - pan.X) / zoom, (p.Y - pan.Y) / zoom);
+
+    public Point ToScreen(double x, double y) => new(x * zoom + pan.X, y * zoom + pan.Y);
+
+    // ---------- notes ----------
+
+    const double NoteMaxWidth = 260, NotePad = 10;
+    static readonly IBrush NoteFill = new SolidColorBrush(Color.Parse("#14F5A524"));
+    static readonly IPen NotePen = new Pen(new SolidColorBrush(Color.Parse("#66F5A524")), 1, new DashStyle([3, 3], 0));
+    static readonly IPen NoteHoverPen = new Pen(Tokens.Warning, 1);
+
+    static FormattedText NoteText(Note n)
+    {
+        var t = new FormattedText(n.Text.Length == 0 ? " " : n.Text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, UiFace, 13, Tokens.TextPrimary)
+        {
+            MaxTextWidth = NoteMaxWidth,
+        };
+        return t;
+    }
+
+    static Rect NoteRect(Note n)
+    {
+        var t = NoteText(n);
+        return new Rect(n.X, n.Y, t.WidthIncludingTrailingWhitespace + NotePad * 2, t.Height + NotePad * 2);
+    }
+
+    Note? HitNote(Point w)
+    {
+        for (int i = Circuit.Notes.Count - 1; i >= 0; i--)
+            if (NoteRect(Circuit.Notes[i]).Contains(w)) return Circuit.Notes[i];
+        return null;
+    }
+
+    /// <summary>Adds a note in the middle of the view and asks for its text.</summary>
+    public void AddNote()
+    {
+        if (Locked) return;
+        Record();
+        var center = ToWorld(new Point(Bounds.Width / 2 - 60, Bounds.Height / 2 - 20));
+        var note = new Note { Id = Circuit.NextId++, X = SnapTo(center.X), Y = SnapTo(center.Y), Text = "" };
+        Circuit.Notes.Add(note);
+        Sound.Play(Sfx.Place);
+        Changed();
+        NoteEditRequested?.Invoke(note);
+    }
+
+    /// <summary>Sets a note's text; an empty note is removed.</summary>
+    public void SetNoteText(Note note, string text)
+    {
+        text = text.Trim();
+        if (text == note.Text) return;
+        Record();
+        if (text.Length == 0) Circuit.Notes.Remove(note);
+        else note.Text = text;
+        Changed();
+    }
+
+    /// <summary>Removes a note that was added but never given any text (no undo step).</summary>
+    public void DiscardEmptyNote(Note note)
+    {
+        if (note.Text.Length > 0) return;
+        Circuit.Notes.Remove(note);
+        if (undo.Count > 0) undo.RemoveAt(undo.Count - 1);
+        HistoryChanged?.Invoke();
+        Changed();
+    }
+
+    void DeleteNote(Note n)
+    {
+        Record();
+        Circuit.Notes.Remove(n);
+        hoverNote = null;
+        Sound.Play(Sfx.Remove);
+        Changed();
+    }
+
+    void DrawNote(DrawingContext ctx, Note n)
+    {
+        var r = NoteRect(n);
+        ctx.DrawRectangle(NoteFill, n == hoverNote ? NoteHoverPen : NotePen, r);
+        ctx.DrawText(NoteText(n), new Point(r.X + NotePad, r.Y + NotePad));
+    }
 
     PinRef? HitPin(Point w)
     {
@@ -573,6 +658,8 @@ public sealed class CircuitCanvas : Control
             if (n is not null && !n.IsIO) { DeleteNode(n); return; }
             var w = HitWire(mouseWorld);
             if (w is not null) { DeleteWire(w); return; }
+            var note = HitNote(mouseWorld);
+            if (note is not null) { DeleteNote(note); return; }
             StartDrag(DragMode.Pan, e);
             return;
         }
@@ -624,6 +711,22 @@ public sealed class CircuitCanvas : Control
             return;
         }
 
+        if (HitNote(mouseWorld) is { } hitNote)
+        {
+            if (e.ClickCount >= 2)
+            {
+                NoteEditRequested?.Invoke(hitNote);
+                return;
+            }
+            dragNote = hitNote;
+            dragAnchor = mouseWorld;
+            dragStart.Clear();
+            dragStart[hitNote.Id] = new Point(hitNote.X, hitNote.Y);
+            pendingMoveSnapshot = Snapshot(Circuit);
+            StartDrag(DragMode.Note, e);
+            return;
+        }
+
         // Empty space: drag a selection box (Shift adds to the current selection).
         if (!shift) selected.Clear();
         marqueeStart = mouseWorld;
@@ -660,10 +763,16 @@ public sealed class CircuitCanvas : Control
                         n.Y = SnapTo(start.Y + d.Y);
                     }
                 break;
+            case DragMode.Note when dragNote is not null && dragStart.TryGetValue(dragNote.Id, out var noteStart):
+                var nd = mouseWorld - dragAnchor;
+                dragNote.X = SnapTo(noteStart.X + nd.X);
+                dragNote.Y = SnapTo(noteStart.Y + nd.Y);
+                break;
             case DragMode.None:
                 hoverPin = HitPin(mouseWorld);
                 hoverNode = hoverPin is null ? HitNode(mouseWorld) : null;
                 hoverWire = hoverPin is null && hoverNode is null ? HitWire(mouseWorld) : null;
+                hoverNote = hoverPin is null && hoverNode is null && hoverWire is null ? HitNote(mouseWorld) : null;
                 Cursor = hoverPin is not null || hoverNode?.Type == "IN" ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
                 break;
         }
@@ -682,6 +791,15 @@ public sealed class CircuitCanvas : Control
         {
             case DragMode.Wire:
                 if (HitPin(mouseWorld) is { } end) Connect(wireStart, end);
+                break;
+            case DragMode.Note:
+                if (moved && pendingMoveSnapshot is not null)
+                {
+                    PushUndo(pendingMoveSnapshot);
+                    LayoutChanged?.Invoke();
+                }
+                pendingMoveSnapshot = null;
+                dragNote = null;
                 break;
             case DragMode.Marquee:
                 var box = new Rect(marqueeStart, mouseWorld).Normalize();
@@ -755,6 +873,7 @@ public sealed class CircuitCanvas : Control
                 break;
             case Key.Delete or Key.Back when !Locked:
                 if (SelectedParts.Any()) DeleteSelection();
+                else if (hoverNote is not null) DeleteNote(hoverNote);
                 else if (hoverNode is { IsIO: false } n) DeleteNode(n);
                 else if (hoverWire is not null) DeleteWire(hoverWire);
                 e.Handled = true;
@@ -814,6 +933,7 @@ public sealed class CircuitCanvas : Control
         using (ctx.PushTransform(Matrix.CreateScale(zoom, zoom) * Matrix.CreateTranslation(pan.X, pan.Y)))
         {
             DrawGrid(ctx, bounds);
+            foreach (var n in Circuit.Notes) DrawNote(ctx, n);
 
             foreach (var w in Circuit.Wires)
             {
@@ -860,7 +980,7 @@ public sealed class CircuitCanvas : Control
         {
             string hint = PlacingType is not null
                 ? $"Click to place {PlacingType}. Hold Shift to place several. Right-click or Esc cancels."
-                : "Drag pin to pin to wire. Drag empty space to select. Right-click removes, right-drag pans. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste.";
+                : "Drag pin to pin to wire. Drag empty space to select. Right-click removes, right-drag pans. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a note to edit it.";
             var ht = Text(hint, UiFace, 11.5, Tokens.TextMuted);
             ctx.DrawText(ht, new Point(16, bounds.Height - ht.Height - 12));
         }

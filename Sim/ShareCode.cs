@@ -18,6 +18,7 @@ public static class ShareCode
         public List<Node> Nodes { get; set; } = [];
         public List<Wire> Wires { get; set; } = [];
         public List<CustomChip> Chips { get; set; } = [];
+        public List<Note> Notes { get; set; } = [];
     }
 
     public static string Encode(Level level, CircuitData board, SaveGame save)
@@ -28,6 +29,7 @@ public static class ShareCode
             Nodes = board.Nodes.Select(n => new Node { Id = n.Id, Type = n.Type, Index = n.Index, X = n.X, Y = n.Y }).ToList(),
             Wires = board.Wires.ToList(),
             Chips = UsedChips(board, save),
+            Notes = board.Notes.ToList(),
         };
         var json = JsonSerializer.SerializeToUtf8Bytes(payload);
         using var packed = new MemoryStream();

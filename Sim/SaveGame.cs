@@ -39,23 +39,57 @@ public sealed class SaveGame
     /// <summary>Counters some achievements track (clock ticks, undos).</summary>
     public Dictionary<string, int> Stats { get; set; } = [];
 
+    /// <summary>
+    /// Where the save lives. On Windows this must not be %LocalAppData%\ByteGPU: that's the Velopack
+    /// install folder, which the installer and uninstaller wipe. Roaming AppData is ours alone.
+    /// </summary>
     static readonly string Dir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ByteGPU");
+        Environment.GetFolderPath(OperatingSystem.IsWindows()
+            ? Environment.SpecialFolder.ApplicationData
+            : Environment.SpecialFolder.LocalApplicationData), "ByteGPU");
     static readonly string FilePath = Path.Combine(Dir, "save.json");
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
+    /// <summary>Where Windows builds kept the save before it moved out of the install folder.</summary>
+    static string LegacyFilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ByteGPU", "save.json");
+
     public static SaveGame Load()
     {
+        MigrateLegacySave();
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<SaveGame>(File.ReadAllText(FilePath), Options) ?? new();
+            {
+                var save = JsonSerializer.Deserialize<SaveGame>(File.ReadAllText(FilePath), Options) ?? new();
+                // A known-good copy from this launch, in case a later write goes wrong.
+                File.Copy(FilePath, FilePath + ".bak", overwrite: true);
+                return save;
+            }
         }
         catch (Exception e)
         {
             Console.Error.WriteLine($"Could not read save file, starting fresh: {e.Message}");
+            // Keep the unreadable file aside so the next save doesn't overwrite the player's progress.
+            try { File.Copy(FilePath, $"{FilePath}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: false); }
+            catch { }
         }
         return new();
+    }
+
+    static void MigrateLegacySave()
+    {
+        try
+        {
+            var legacy = LegacyFilePath;
+            if (legacy == FilePath || File.Exists(FilePath) || !File.Exists(legacy)) return;
+            Directory.CreateDirectory(Dir);
+            File.Copy(legacy, FilePath);
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"Could not move the old save file: {e.Message}");
+        }
     }
 
     public void Save()

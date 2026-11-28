@@ -241,17 +241,24 @@ public sealed class CareerScreen : UserControl
             Text = secret ? "Secret" : a.Title, FontFamily = Tokens.Display, FontSize = 17, FontWeight = FontWeight.SemiBold,
             Foreground = has ? Tokens.TextPrimary : Tokens.TextSecondary, Margin = new Thickness(0, 8, 0, 2),
         };
-        var desc = new TextBlock { Text = secret ? "Keep playing to discover this one." : a.Description, TextWrapping = TextWrapping.Wrap };
+        // A secret with a counter shows its bar (without numbers) once the player has started on it, but not what it's for.
+        var secretProgress = secret && a.Progress is { } p && p(save).Current > 0;
+        var desc = new TextBlock
+        {
+            Text = secretProgress ? "You're on your way to something…" : secret ? "Keep playing to discover this one." : a.Description,
+            TextWrapping = TextWrapping.Wrap,
+        };
         desc.Classes.Add("small");
         desc.Classes.Add(has ? "subtitle" : "muted");
 
         var stack = new StackPanel { Children = { GameScreen.Row(icon, corner), title, desc } };
-        if (!has && !secret && a.Progress is { } progress)
+        if (!has && (!secret || secretProgress) && a.Progress is { } progress)
         {
             var (cur, target) = progress(save);
             var bar = new ProgressBar { Minimum = 0, Maximum = target, Value = cur, Margin = new Thickness(0, 8, 0, 0) };
             bar.Classes.Add("scan");
-            stack.Children.Add(GameScreen.Row(bar, GameScreen.WithMargin(GameScreen.Meta($"{cur}/{target}"), new Thickness(10, 8, 0, 0))));
+            // Numbers would give a secret away ("12/25" undos), so secrets get the bar alone.
+            stack.Children.Add(secret ? bar : GameScreen.Row(bar, GameScreen.WithMargin(GameScreen.Meta($"{cur}/{target}"), new Thickness(10, 8, 0, 0))));
         }
 
         return new Border

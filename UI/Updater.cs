@@ -30,6 +30,10 @@ public static class Updater
 
     public static bool IsInstalled => Manager()?.IsInstalled == true;
 
+    /// <summary>Installed by a package manager (the [devstarbyte] pacman repo), which handles updates itself.</summary>
+    public static bool ManagedByPackageManager =>
+        AppContext.BaseDirectory.StartsWith("/usr/lib/", StringComparison.Ordinal);
+
     static UpdateManager? Manager()
     {
         try
@@ -51,6 +55,11 @@ public static class Updater
     public static async Task CheckAsync()
     {
         if (checking || pending is not null) return;
+        if (ManagedByPackageManager)
+        {
+            Set("Installed with pacman: updates come with sudo pacman -Syu.");
+            return;
+        }
         var m = Manager();
         if (m is null || !m.IsInstalled)
         {

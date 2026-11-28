@@ -9,6 +9,7 @@
 #   macOS    ByteGPU-osx-*-Setup.pkg            installer
 #            ByteGPU-osx-*-Portable.zip         ByteGPU.app in a zip
 #   Linux    ByteGPU-linux-x64.AppImage         single-file app (needs squashfs-tools to build)
+#            ByteGPU-<version>-linux-x64.tar.gz plain build for the [devstarbyte] pacman repo
 #   all      ByteGPU-<version>-<rid>-full.nupkg, releases.<rid>.json, assets.<rid>.json
 #            (what the in-game updater downloads)
 #
@@ -26,6 +27,17 @@ trap 'rm -rf "$work"' EXIT
 dotnet publish "$root/ByteGPU.csproj" -c Release -r "$rid" --self-contained true \
   -p:Version="$version" -p:DebugType=none -o "$work/app"
 cp "$root/README.md" "$root/LICENSE.md" "$root/THIRD_PARTY_NOTICES.md" "$work/app/"
+
+# Linux also gets a plain tarball (the app plus its desktop entry and icons). The [devstarbyte] pacman
+# repo packages it (packaging/arch-repo/), since Arch's own .NET SDK can't build .NET 11 yet.
+if [[ "$rid" == linux-* ]]; then
+  name="ByteGPU-$version-$rid"
+  mkdir -p "$work/tar/$name"
+  cp -R "$work/app/." "$work/tar/$name/"
+  mkdir -p "$work/tar/$name/linux"
+  cp -R "$root/packaging/linux/." "$work/tar/$name/linux/"
+  tar -C "$work/tar" -czf "$out/$name.tar.gz" "$name"
+fi
 
 common=(
   --packId ByteGPU

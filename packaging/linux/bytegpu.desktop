@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ByteGPU
+Comment=Build a graphics chip from a single NAND gate
+Exec=bytegpu
+Terminal=false
+Categories=Game;LogicGame;Education;
+Keywords=logic;circuit;gates;puzzle;gpu;
+Icon=bytegpu
+StartupWMClass=ByteGPU

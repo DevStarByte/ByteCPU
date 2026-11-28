@@ -28,6 +28,33 @@ Download the latest version from [Releases](https://github.com/DevStarByte/ByteG
 | macOS (Intel) | `ByteGPU-osx-x64-Setup.pkg` |
 | Linux | `ByteGPU-linux-x64.AppImage` |
 
+### Arch Linux
+
+ByteGPU is in the signed `[devstarbyte]` pacman repo. Add it to `/etc/pacman.conf`:
+
+```ini
+[devstarbyte]
+SigLevel = Required
+Server = https://raw.githubusercontent.com/DevStarByte/arch-repo/master/$arch
+```
+
+trust its signing key once:
+
+```sh
+curl -sL https://raw.githubusercontent.com/DevStarByte/arch-repo/master/devstarbyte.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key 2F59DCCF36A08B6C4BB5556DF8E225736ED216F0
+```
+
+then install it (or `bytegpu-beta` for pre-releases):
+
+```sh
+sudo pacman -Sy bytegpu
+```
+
+pacman keeps it up to date with `sudo pacman -Syu`.
+
+### Updates
+
 Installed copies update themselves: new versions download in the background and install when you choose **Restart to update** on the main menu. You can turn this off in Settings.
 
 The installers aren't code-signed yet. On macOS, right-click the installer and choose **Open** the first time; on Windows, choose **More info → Run anyway** if SmartScreen warns you.

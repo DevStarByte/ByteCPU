@@ -11,8 +11,11 @@ public sealed class GameSettings
     public bool SignalFlow { get; set; } = true;
     /// <summary>Draw wires as straight lines instead of routed PCB traces.</summary>
     public bool StraightWires { get; set; }
-    /// <summary>Test playback: 0 normal, 1 fast, 2 instant.</summary>
+    /// <summary>Test playback: 0 normal, 1 fast, 2 instant, 3 slow (numbered by when they were added).</summary>
     public int RunSpeed { get; set; }
+
+    /// <summary>The speeds from slowest to fastest, as stored in <see cref="RunSpeed"/>.</summary>
+    public static readonly int[] RunSpeedOrder = [3, 0, 1, 2];
     public bool Fullscreen { get; set; }
     /// <summary>Look for new versions in the background and download them.</summary>
     public bool AutoUpdate { get; set; } = true;

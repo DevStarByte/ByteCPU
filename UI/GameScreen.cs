@@ -541,6 +541,7 @@ public sealed class GameScreen : UserControl
         {
             1 => ("3×", "Fast"),
             2 => ("Skip", "Skip playback"),
+            3 => ("0.5×", "Slow"),
             _ => ("1×", "Normal"),
         };
         speedText.Text = label;
@@ -834,7 +835,8 @@ public sealed class GameScreen : UserControl
         speedButton.Classes.Add("ghost");
         speedButton.Click += (_, _) =>
         {
-            save.Settings.RunSpeed = (save.Settings.RunSpeed + 1) % 3;
+            var order = GameSettings.RunSpeedOrder;
+            save.Settings.RunSpeed = order[(Array.IndexOf(order, save.Settings.RunSpeed) + 1) % order.Length];
             save.Save();
             Sound.Play(Sfx.UiMove);
             UpdateSpeedButton();
@@ -1352,6 +1354,7 @@ public sealed class GameScreen : UserControl
         {
             1 => Math.Clamp(800 / total, 12, 110),
             2 => 0,
+            3 => Math.Clamp(4800 / total, 60, 640),
             _ => Math.Clamp(2400 / total, 30, 320),
         };
 
@@ -1419,6 +1422,7 @@ public sealed class GameScreen : UserControl
         {
             1 => 90,
             2 => 0,
+            3 => 560,
             _ => 280,
         };
 

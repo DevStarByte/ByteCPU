@@ -112,12 +112,16 @@ public static class Overlays
         var flow = Toggle(s.SignalFlow, v => s.SignalFlow = v);
         var straight = Toggle(s.StraightWires, v => s.StraightWires = v);
 
-        var speed = new ListBox { ItemsSource = new[] { "Normal", "Fast", "Instant" }, SelectedIndex = s.RunSpeed };
+        var speed = new ListBox
+        {
+            ItemsSource = new[] { "Slow", "Normal", "Fast", "Instant" },
+            SelectedIndex = Math.Max(0, Array.IndexOf(GameSettings.RunSpeedOrder, s.RunSpeed)),
+        };
         speed.Classes.Add("segmented");
         speed.SelectionChanged += (_, _) =>
         {
             if (speed.SelectedIndex < 0) return;
-            s.RunSpeed = speed.SelectedIndex;
+            s.RunSpeed = GameSettings.RunSpeedOrder[speed.SelectedIndex];
             Sound.Play(Sfx.UiMove);
             changed();
         };

@@ -28,6 +28,8 @@ public sealed class SaveGame
     /// <summary>Seed and draw counter for the board, so offers survive a restart.</summary>
     public int BoardSeed { get; set; }
     public int BoardDraws { get; set; }
+    /// <summary>Chips the player designed in the workshop.</summary>
+    public List<CustomChip> CustomChips { get; set; } = [];
 
     static readonly string Dir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ByteGPU");

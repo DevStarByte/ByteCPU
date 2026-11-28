@@ -52,6 +52,11 @@ public sealed class GameScreen : UserControl
     /// <summary>The player asked for the pause menu (header button).</summary>
     public event Action? PauseRequested;
     public event Action<LevelPassed>? Passed;
+    /// <summary>The player wants the chip workshop list (from a workshop session).</summary>
+    public event Action? WorkshopRequested;
+
+    readonly Button saveChipButton = IconButton("save", "Save chip", "primary");
+    readonly Button chipsButton = IconButton("chevron-left", "All chips", "ghost");
 
     // Inspector
     readonly TextBlock levelMeta = Meta("");
@@ -233,6 +238,27 @@ public sealed class GameScreen : UserControl
         };
         DockPanel.SetDock(history, Dock.Right);
         return new DockPanel { Children = { history, parts } };
+    }
+
+    /// <summary>Workshop: compile the board into a chip and add it to the parts.</summary>
+    void SaveChip()
+    {
+        if (current.Kind != LevelKind.Workshop) return;
+        bool existed = save.CustomChips.Any(c => c.Name == current.Title);
+        if (Workshop.Save(save, current, canvas.Circuit) is { } problem)
+        {
+            Sound.Play(Sfx.Fail);
+            ShowResult(false, "Can't save yet", problem);
+            return;
+        }
+        save.Save();
+        Sound.Play(Sfx.Pass);
+        int cost = Library.Chips[current.Title].Cost;
+        ShowResult(true, existed ? $"{current.Title} updated" : $"{current.Title} saved",
+            existed
+                ? $"Every board and chip that uses it now runs the new version. It costs {cost} cr per part."
+                : $"It's in your parts bar for contracts and the sandbox, at {cost} cr per part.");
+        resultDetail.IsVisible = false;
     }
 
     static Border Chip(string text)
@@ -566,7 +592,14 @@ public sealed class GameScreen : UserControl
             UpdateSpeedButton();
         };
         UpdateSpeedButton();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { runButton, speedButton, clearButton } };
+        saveChipButton.Click += (_, _) => SaveChip();
+        chipsButton.Click += (_, _) =>
+        {
+            Sound.Play(Sfx.UiBack);
+            WorkshopRequested?.Invoke();
+        };
+        var buttons = new WrapPanel { Orientation = Orientation.Horizontal, Children = { runButton, saveChipButton, speedButton, clearButton, chipsButton } };
+        foreach (var b in buttons.Children) b.Margin = new Thickness(0, 0, 8, 8);
 
         return new Border
         {
@@ -602,10 +635,18 @@ public sealed class GameScreen : UserControl
         CancelRun();
         current = level;
         if (!save.Circuits.TryGetValue(level.Id, out var circuit) || !Library.IsValid(circuit, level))
-            save.Circuits[level.Id] = circuit = Library.NewCircuit(level);
+        {
+            // Editing a saved chip with no draft yet: start from the board it was saved from.
+            var chip = save.CustomChips.FirstOrDefault(c => level.Kind == LevelKind.Workshop && c.Name == level.Title);
+            circuit = chip is not null && Library.IsValid(chip.Source, level)
+                ? System.Text.Json.JsonSerializer.Deserialize<CircuitData>(System.Text.Json.JsonSerializer.Serialize(chip.Source))!
+                : Library.NewCircuit(level);
+            save.Circuits[level.Id] = circuit;
+        }
 
-        // Drop parts that are not available here (e.g. after a save from an older version).
+        // Drop parts that are not available here (e.g. after a save from an older version, or a deleted chip).
         var available = Library.Available(level, save.Completed);
+        available.AddRange(Workshop.AvailableFor(save, level));
         foreach (var n in circuit.Nodes.Where(n => !n.IsIO && !available.Contains(n.Type)).ToList())
             circuit.Remove(n);
 
@@ -617,6 +658,7 @@ public sealed class GameScreen : UserControl
         {
             LevelKind.Lesson => $"Lesson {lessons.IndexOf(level) + 1} of {lessons.Count}",
             LevelKind.Contract => $"Contract for {level.Client}",
+            LevelKind.Workshop => "Chip workshop",
             _ => "Free build",
         };
         title.Text = level.Title;
@@ -634,7 +676,8 @@ public sealed class GameScreen : UserControl
         chips.IsVisible = chips.Children.Count > 0;
 
         // Widen the inspector so wide truth tables (long pin names) fit.
-        double tableWidth = level.Screen || level.IsSandbox ? 0 : TruthTable.NaturalWidth(level.Inputs, level.Outputs) + 58;
+        bool workshop = level.Kind == LevelKind.Workshop;
+        double tableWidth = level.Screen || level.IsSandbox ? 0 : TruthTable.NaturalWidth(level.Inputs, level.Outputs, workshop) + 58;
         inspectorColumn.Width = new GridLength(Math.Clamp(tableWidth, 360, 540));
 
         coach = save.Completed.Contains(level.Id) ? null : Coaching.For(level.Id);
@@ -645,9 +688,12 @@ public sealed class GameScreen : UserControl
         crumbSection.Text = level.Section;
         crumbLevel.Text = level.Title;
         resultPanel.IsVisible = false;
-        runButton.IsVisible = !level.IsSandbox;
+        runButton.IsVisible = level.Spec is not null;
+        speedButton.IsVisible = level.Spec is not null;
+        saveChipButton.IsVisible = workshop;
+        chipsButton.IsVisible = workshop;
         screenPanel.IsVisible = level.Screen;
-        tablePanel.IsVisible = !level.Screen && !level.IsSandbox;
+        tablePanel.IsVisible = !level.Screen && (level.Spec is not null || workshop);
 
         BuildNav();
         BuildParts(available);
@@ -671,6 +717,7 @@ public sealed class GameScreen : UserControl
             var delivered = Career.Contracts.Where(c => save.Completed.Contains(c.Id)).ToList();
             if (delivered.Count > 0) groups.Add(("Delivered", delivered));
         }
+        if (current.Kind == LevelKind.Workshop) groups.Add(("Workshop", [current]));
         groups.Add(("Free build", Library.Levels.Where(l => l.IsSandbox).ToList()));
 
         sections.Children.Clear();
@@ -824,19 +871,35 @@ public sealed class GameScreen : UserControl
     void RefreshLive()
     {
         readParts.Text = canvas.Circuit.PartCount.ToString();
-        costReadout.IsVisible = current.Kind == LevelKind.Contract;
+        costReadout.IsVisible = current.Kind is LevelKind.Contract or LevelKind.Workshop;
         if (current.Kind == LevelKind.Contract)
         {
             int cost = Career.Cost(canvas.Circuit);
             readCost.Text = $"{cost}/{current.Budget} cr";
             readCost.Foreground = cost > current.Budget ? Tokens.Danger : Tokens.TextSecondary;
         }
+        else if (current.Kind == LevelKind.Workshop)
+        {
+            readCost.Text = $"{Career.Cost(canvas.Circuit)} cr";
+            readCost.Foreground = Tokens.TextSecondary;
+        }
         readBest.Text = save.Best.TryGetValue(current.Id, out var best) ? best.ToString() : "none";
 
-        if (current.IsSandbox)
+        if (current.Spec is null)
         {
             readPass.Text = "no tests";
             canvas.ShowWanted = false;
+            if (current.Kind == LevelKind.Workshop)
+            {
+                // The workshop shows what the chip does right now, for every input combination.
+                int n = current.Inputs.Length;
+                var ev = new Evaluator(canvas.Circuit, current);
+                var rows = Enumerable.Range(0, 1 << n).Select(r => Evaluator.Row(r, n)).ToArray();
+                var outs = rows.Select(r => ev.Run(r)).ToArray();
+                table.Set(current.Inputs, current.Outputs, rows, null, outs);
+                tableMeta.Text = ev.HasCycle ? "loop!" : $"{rows.Length} rows";
+                UpdateLiveMarkers();
+            }
             return;
         }
         if (!running) revealed = 0;
@@ -910,7 +973,7 @@ public sealed class GameScreen : UserControl
     /// </summary>
     async void RunTests()
     {
-        if (current.IsSandbox || running) return;
+        if (current.Spec is null || running) return;
         int id = ++runId;
         var run = Evaluate();
         var before = canvas.LiveInputs.ToArray();

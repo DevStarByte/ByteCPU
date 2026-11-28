@@ -9,6 +9,7 @@ Built with C#, .NET 11 and [Avalonia](https://avaloniaui.net).
 - **Tutorial.** Nine lessons take you from a lone NAND gate to inverters, adders, a selector and a comparator. Every chip you build is added to your parts, and an on-board coach walks you through the first steps.
 - **Contracts.** After the tutorial, clients post jobs on a contract board: fridge door logic, an espresso machine interlock, garage door safety, a drone that flies home, a bank vault and more. Offers are drawn at random from what your rank allows.
 - **Budgets.** Parts cost credits. Stay within the client's budget and you keep the fee minus the cost of your parts. Rebuild a delivered job more cheaply to earn the difference.
+- **Chip workshop.** Design your own parts: name a chip, choose its pins, build what's inside and save it. Custom chips appear in your parts bar for contracts and the sandbox, cost what their insides cost, and can be built from other custom chips.
 - **Ranks.** Profits raise your rank from Apprentice to Chip architect, and higher ranks unlock bigger clients.
 - **The GPU.** A game studio hires you to build their graphics chip: your circuit becomes a pixel shader that runs once for every pixel of an 8×8 screen, ending with a full-colour frame.
 

@@ -23,7 +23,7 @@ public sealed class TitleScreen : UserControl
     readonly StackPanel content;
     int demoStep;
 
-    public event Action? ContinueChosen, TutorialChosen, ContractsChosen, SandboxChosen, HowToChosen, SettingsChosen, QuitChosen;
+    public event Action? ContinueChosen, TutorialChosen, ContractsChosen, WorkshopChosen, SandboxChosen, HowToChosen, SettingsChosen, QuitChosen;
 
     public TitleScreen(SaveGame save)
     {
@@ -129,6 +129,13 @@ public sealed class TitleScreen : UserControl
         {
             ToolTip.SetTip(contracts, "Clients only hire engineers who finished the tutorial.");
             ToolTip.SetShowOnDisabled(contracts, true);
+        }
+        var workshop = menu.Add("Chip workshop", () => WorkshopChosen?.Invoke(),
+            tutorialDone ? $"{save.CustomChips.Count} chips" : "Finish the tutorial", enabled: tutorialDone);
+        if (!tutorialDone)
+        {
+            ToolTip.SetTip(workshop, "Learn the basic chips in the tutorial first, then design your own.");
+            ToolTip.SetShowOnDisabled(workshop, true);
         }
         menu.Add("Sandbox", () => SandboxChosen?.Invoke());
         menu.Add("How to play", () => HowToChosen?.Invoke());

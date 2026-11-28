@@ -33,6 +33,7 @@ public sealed class MainWindow : Window
         Background = Tokens.BgBase;
 
         ApplySettings();
+        Workshop.RegisterAll(save);
         Career.Migrate(save);
         save.Save();
 
@@ -43,6 +44,9 @@ public sealed class MainWindow : Window
         title.ContinueChosen += () => Play(Career.NextUp(save));
         title.TutorialChosen += () => ShowCareer(CareerScreen.Mode.Tutorial);
         title.ContractsChosen += () => ShowCareer(CareerScreen.Mode.Contracts);
+        title.WorkshopChosen += () => ShowCareer(CareerScreen.Mode.Workshop);
+        career.NewChipChosen += ShowNewChip;
+        career.ChipChosen += ShowChipActions;
         title.SandboxChosen += () => Play(Library.Levels.First(l => l.IsSandbox));
         title.HowToChosen += ShowHowTo;
         title.SettingsChosen += ShowSettings;
@@ -56,6 +60,7 @@ public sealed class MainWindow : Window
         career.BackChosen += ShowTitle;
 
         game.PauseRequested += ShowPause;
+        game.WorkshopRequested += () => ShowCareer(CareerScreen.Mode.Workshop);
         game.Passed += r => DispatcherTimer.RunOnce(() => ShowLevelComplete(r), TimeSpan.FromMilliseconds(650));
 
         var screens = new Panel { Children = { title, career, game } };
@@ -81,6 +86,11 @@ public sealed class MainWindow : Window
         {
             case "tutorial": ShowCareer(CareerScreen.Mode.Tutorial); break;
             case "contracts": ShowCareer(CareerScreen.Mode.Contracts); break;
+            case "workshop": ShowCareer(CareerScreen.Mode.Workshop); break;
+            case "newchip": ShowCareer(CareerScreen.Mode.Workshop); ShowNewChip(); break;
+            case var w when w.StartsWith("chip:"):
+                Play(Workshop.LevelFor(save.CustomChips.First(c => c.Name == w[5..])));
+                break;
             case var b when b.StartsWith("brief:"):
                 ShowCareer(CareerScreen.Mode.Contracts);
                 ShowBrief(Library.Levels.First(l => l.Id == b[6..]));
@@ -110,6 +120,23 @@ public sealed class MainWindow : Window
         SwitchTo(title);
         title.Show();
     }
+
+    void ShowNewChip() => PushOverlay(Overlays.NewChip(save,
+        create: (name, ins, outs) => Play(Workshop.LevelFor(name, ins, outs)),
+        cancel: CloseOverlay));
+
+    void ShowChipActions(CustomChip chip) => PushOverlay(Overlays.ChipActions(save, chip,
+        edit: () => Play(Workshop.LevelFor(chip)),
+        delete: () => PushOverlay(Overlays.ConfirmDelete(chip.Name,
+            delete: () =>
+            {
+                Workshop.Delete(save, chip.Name);
+                save.Save();
+                Sound.Play(Sfx.Remove);
+                ShowCareer(CareerScreen.Mode.Workshop);
+            },
+            keep: CloseOverlay)),
+        back: CloseOverlay));
 
     void ShowCareer(CareerScreen.Mode mode)
     {

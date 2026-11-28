@@ -14,7 +14,7 @@ namespace ByteGPU.UI;
 /// </summary>
 public sealed class CareerScreen : UserControl
 {
-    public enum Mode { Tutorial, Contracts }
+    public enum Mode { Tutorial, Contracts, Workshop }
 
     readonly SaveGame save;
     readonly TextBlock heading = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
@@ -25,6 +25,8 @@ public sealed class CareerScreen : UserControl
     readonly StackPanel body = new() { Spacing = 22 };
 
     public event Action<Level>? LevelChosen;
+    public event Action? NewChipChosen;
+    public event Action<CustomChip>? ChipChosen;
     public event Action? BackChosen;
 
     public CareerScreen(SaveGame save)
@@ -72,7 +74,20 @@ public sealed class CareerScreen : UserControl
         body.Children.Clear();
         Button? focus = null, fallback = null;
 
-        if (mode == Mode.Tutorial)
+        if (mode == Mode.Workshop)
+        {
+            heading.Text = "Chip workshop";
+            intro.Text = "Design your own parts. Name a chip, choose its pins and build what's inside from the parts you have. Saved chips appear in your parts bar for contracts and the sandbox, priced at what their insides cost.";
+            statusIcon.Kind = "boxes";
+            statusLabel.Text = "Chips";
+            statusValue.Text = save.CustomChips.Count.ToString();
+            var cards = Section(null);
+            var add = NewChipCard();
+            focus = add;
+            cards.Children.Add(add);
+            foreach (var chip in save.CustomChips) cards.Children.Add(ChipCard(chip));
+        }
+        else if (mode == Mode.Tutorial)
         {
             var lessons = Career.Lessons.ToList();
             int done = lessons.Count(l => save.Completed.Contains(l.Id));
@@ -186,6 +201,55 @@ public sealed class CareerScreen : UserControl
     {
         if (Career.Credits(save) < level.MinCredits) return Career.RankFor(level.MinCredits).Title;
         return level.Requires.Length > 0 ? "Needs earlier jobs" : "Locked";
+    }
+
+    Button NewChipCard()
+    {
+        var layout = new StackPanel
+        {
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new Icon { Kind = "plus", Size = 22, Foreground = Tokens.Accent, HorizontalAlignment = HorizontalAlignment.Left },
+                CardTitle("New chip", true),
+                GameScreen.Meta("Design a new part"),
+            },
+        };
+        return Clickable(layout, 196, () => NewChipChosen?.Invoke());
+    }
+
+    Button ChipCard(CustomChip chip)
+    {
+        var top = GameScreen.Row(
+            new SymbolGlyph(chip.Name) { Width = 30, Height = 22, HorizontalAlignment = HorizontalAlignment.Left },
+            GameScreen.Meta($"{chip.Inputs.Length} in, {chip.Outputs.Length} out"));
+        var name = CardTitle(chip.Name, true);
+        var cost = GameScreen.Mono($"{chip.Cost} cr");
+        cost.FontSize = 13;
+        cost.Foreground = Tokens.CustomPart;
+        var bottom = GameScreen.Row(cost, GameScreen.Meta(string.Join(" ", chip.Inputs.Take(4)) + (chip.Inputs.Length > 4 ? " …" : "")));
+        bottom.VerticalAlignment = VerticalAlignment.Bottom;
+        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
+        layout.Children.Add(top);
+        Grid.SetRow(name, 1);
+        layout.Children.Add(name);
+        Grid.SetRow(bottom, 2);
+        layout.Children.Add(bottom);
+        return Clickable(layout, 196, () => ChipChosen?.Invoke(chip));
+    }
+
+    static Button Clickable(Control content, double width, Action click)
+    {
+        var b = new Button { Content = content, Width = width, Height = 124 };
+        b.Classes.Add("card");
+        b.GotFocus += (_, _) => Sound.Play(Sfx.UiMove, 30);
+        b.Click += (_, _) =>
+        {
+            Sound.Play(Sfx.UiSelect);
+            click();
+        };
+        return b;
     }
 
     static Control StatusIcon(bool done, bool unlocked) => done

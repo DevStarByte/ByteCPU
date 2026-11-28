@@ -201,6 +201,7 @@ public static class Overlays
                 Section("boxes", "Building", "Pick a part from the bar above the board and click to drop it. Drag from one pin to another to wire them. An input pin takes one wire; an output can feed as many as you like."),
                 Section("play", "Testing", "Run tests plays every input combination through your circuit. Results only show once the run has finished."),
                 Section("layers", "Unlocking", "Each tutorial lesson turns the circuit you built into a chip in your parts bar, so you build on your own earlier work."),
+                Section("boxes", "Chip workshop", "After the tutorial you can design your own parts: name a chip, pick its pins, build what's inside and save it. Your chips show up in the parts bar for contracts and the sandbox, priced at what their insides cost."),
                 Section("image", "Shaders", "For shader jobs your circuit runs once for every pixel of an 8×8 screen, given that pixel's X and Y. That is exactly what a GPU does, millions of times per frame."),
                 Section("briefcase", "Contracts", "Once the tutorial is done, clients post jobs on the contract board: fridges, coffee machines, lifts, game consoles. Delivered contracts pay credits, and credits raise your rank so bigger clients will hire you."),
                 keys,
@@ -226,6 +227,142 @@ public static class Overlays
             close1.Focus();
             Dispatcher.UIThread.Post(scroll.ScrollToHome, DispatcherPriority.Background);
         });
+    }
+
+    // ---------- chip workshop ----------
+
+    public static Overlay NewChip(SaveGame save, Action<string, string[], string[]> create, Action cancel)
+    {
+        TextBox Field(string watermark, string text = "")
+        {
+            var t = new TextBox { PlaceholderText = watermark, Text = text };
+            t.Classes.Add("mono");
+            return t;
+        }
+        Control Labeled(string label, string? hint, Control field)
+        {
+            var l = new TextBlock { Text = label };
+            l.Classes.Add("label");
+            var stack = new StackPanel { Spacing = 0, Children = { l, field } };
+            if (hint is not null)
+            {
+                var h = new TextBlock { Text = hint, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
+                h.Classes.Add("muted");
+                h.Classes.Add("small");
+                stack.Children.Add(h);
+            }
+            return stack;
+        }
+
+        var name = Field("e.g. MAJORITY");
+        name.MaxLength = Workshop.MaxNameLength;
+        var inputs = Field("e.g. A, B, C", "A, B");
+        var outputs = Field("e.g. OUT", "OUT");
+        var error = new TextBlock { IsVisible = false };
+        error.Classes.Add("error");
+
+        void Submit()
+        {
+            string n = (name.Text ?? "").Trim().ToUpperInvariant();
+            var ins = Workshop.ParsePins(inputs.Text ?? "");
+            var outs = Workshop.ParsePins(outputs.Text ?? "");
+            if (Workshop.Validate(save, n, ins, outs) is { } problem)
+            {
+                error.Text = problem;
+                error.IsVisible = true;
+                Sound.Play(Sfx.CaseFail);
+                return;
+            }
+            Sound.Play(Sfx.UiSelect);
+            create(n, ins, outs);
+        }
+        foreach (var t in new[] { name, inputs, outputs })
+            t.KeyDown += (_, e) =>
+            {
+                if (e.Key == Avalonia.Input.Key.Enter)
+                {
+                    Submit();
+                    e.Handled = true;
+                }
+            };
+
+        var createButton = new Button { Content = "Create chip" };
+        createButton.Classes.Add("primary");
+        createButton.Click += (_, _) => Submit();
+        var cancelButton = new Button { Content = "Cancel" };
+        cancelButton.Classes.Add("ghost");
+        cancelButton.Click += (_, _) => cancel();
+
+        var card = Card(480,
+            Title("New chip"),
+            Body("Name your part and list its pins. You'll build what's inside on the next screen."),
+            Labeled("Name", $"Up to {Workshop.MaxNameLength} characters. It's shown on the part.", name),
+            Labeled("Inputs", $"Pin names separated by commas, up to {Workshop.MaxPins}.", inputs),
+            Labeled("Outputs", null, outputs),
+            error,
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancelButton, createButton } });
+        return new Overlay(card, () => name.Focus());
+    }
+
+    public static Overlay ChipActions(SaveGame save, CustomChip chip, Action edit, Action delete, Action back)
+    {
+        var usedBy = save.CustomChips.Where(c => c.Uses.Contains(chip.Name)).Select(c => c.Name).ToList();
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        header.Children.Add(new Border
+        {
+            Background = Tokens.BgInput, BorderBrush = Tokens.BorderDefault, BorderThickness = new Thickness(1),
+            Padding = new Thickness(10), Margin = new Thickness(0, 0, 14, 0),
+            Child = new SymbolGlyph(chip.Name) { Width = 54, Height = 40 },
+        });
+        var info = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Spacing = 2,
+            Children =
+            {
+                Title(chip.Name),
+                GameScreen.Meta($"{chip.Cost} cr per part"),
+            },
+        };
+        Grid.SetColumn(info, 1);
+        header.Children.Add(info);
+
+        var pins = new StackPanel
+        {
+            Spacing = 4,
+            Children =
+            {
+                Body($"Inputs: {string.Join(", ", chip.Inputs)}"),
+                Body($"Outputs: {string.Join(", ", chip.Outputs)}"),
+            },
+        };
+        if (chip.Uses.Count > 0) pins.Children.Add(Body($"Built from: {string.Join(", ", chip.Uses)}"));
+        if (usedBy.Count > 0) pins.Children.Add(Body($"Used inside: {string.Join(", ", usedBy)}"));
+
+        var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 2, -18, 0) };
+        menu.Add("Edit chip", edit, "Enter");
+        var del = menu.Add("Delete chip", delete, enabled: usedBy.Count == 0);
+        if (usedBy.Count > 0)
+        {
+            ToolTip.SetTip(del, $"{string.Join(", ", usedBy)} uses this chip. Delete that first.");
+            ToolTip.SetShowOnDisabled(del, true);
+        }
+        menu.Add("Back", back, "Esc");
+
+        var card = Card(460, header, pins, menu);
+        return new Overlay(card, menu.FocusFirst);
+    }
+
+    public static Overlay ConfirmDelete(string chip, Action delete, Action keep)
+    {
+        var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 2, -18, 0) };
+        menu.Add("Keep it", keep, "Esc");
+        menu.Add($"Delete {chip}", delete);
+        var card = Card(420,
+            Title($"Delete {chip}?"),
+            Body("Boards that use this chip lose those parts the next time you open them. This can't be undone."),
+            menu);
+        return new Overlay(card, menu.FocusFirst);
     }
 
     // ---------- contract brief ----------

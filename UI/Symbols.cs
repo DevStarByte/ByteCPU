@@ -73,8 +73,11 @@ public static class Symbols
                 ctx.DrawGeometry(fill, pen, Mux(b));
                 break;
             default:
-                if (Library.Chips.TryGetValue(type, out var spec) && spec.Category == ChipCategory.Shader)
-                    ShaderPreview(ctx, spec, b, pen);
+                if (Library.Chips.TryGetValue(type, out var spec))
+                {
+                    if (spec.Category == ChipCategory.Shader) ShaderPreview(ctx, spec, b, pen);
+                    else if (spec.Category == ChipCategory.Custom) Package(ctx, b, pen, fill);
+                }
                 break;
         }
     }
@@ -137,6 +140,27 @@ public static class Symbols
         c.LineTo(b.BottomLeft);
         c.EndFigure(true);
         return g;
+    }
+
+    /// <summary>A generic IC package: body with an orientation notch and pin stubs on both sides.</summary>
+    static void Package(DrawingContext ctx, Rect b, IPen pen, IBrush? fill)
+    {
+        var body = b.Deflate(new Thickness(7, 2));
+        ctx.DrawRectangle(fill, pen, body);
+        var notch = new StreamGeometry();
+        using (var g = notch.Open())
+        {
+            g.BeginFigure(new Point(body.Center.X - 5, body.Y), false);
+            g.ArcTo(new Point(body.Center.X + 5, body.Y), new Size(5, 5), 0, false, SweepDirection.CounterClockwise);
+            g.EndFigure(false);
+        }
+        ctx.DrawGeometry(null, pen, notch);
+        for (int i = 0; i < 3; i++)
+        {
+            double y = body.Y + body.Height * (i + 1) / 4;
+            ctx.DrawLine(pen, new Point(b.X, y), new Point(body.X, y));
+            ctx.DrawLine(pen, new Point(body.Right, y), new Point(b.Right, y));
+        }
     }
 
     static void Block(DrawingContext ctx, Rect b, IPen pen, IBrush? fill, string mark)

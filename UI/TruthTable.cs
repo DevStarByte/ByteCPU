@@ -16,13 +16,17 @@ public sealed class TruthTable : Control
     string[] inputs = [], outputs = [];
     bool[][] ins = [], want = [], got = [];
     int liveRow = -1;
+    /// <summary>No spec to compare against (chip workshop): just inputs and what the board outputs.</summary>
+    bool resultsOnly;
 
-    public void Set(string[] inputNames, string[] outputNames, bool[][] inRows, bool[][] wanted, bool[][] actual)
+    /// <param name="wanted">Expected outputs, or null to show results only.</param>
+    public void Set(string[] inputNames, string[] outputNames, bool[][] inRows, bool[][]? wanted, bool[][] actual)
     {
         inputs = inputNames;
         outputs = outputNames;
         ins = inRows;
-        want = wanted;
+        resultsOnly = wanted is null;
+        want = wanted ?? actual;
         got = actual;
         InvalidateMeasure();
         InvalidateVisual();
@@ -56,11 +60,13 @@ public sealed class TruthTable : Control
     const double Gap = 18, MarkW = 24;
 
     /// <summary>Width the table needs at full size.</summary>
-    public static double NaturalWidth(string[] inputs, string[] outputs) =>
-        Pad + inputs.Sum(ColW) + Gap + 2 * outputs.Sum(ColW) + Gap + MarkW;
+    public static double NaturalWidth(string[] inputs, string[] outputs, bool resultsOnly = false) =>
+        resultsOnly
+            ? Pad + inputs.Sum(ColW) + Gap + outputs.Sum(ColW) + Pad
+            : Pad + inputs.Sum(ColW) + Gap + 2 * outputs.Sum(ColW) + Gap + MarkW;
 
     /// <summary>Shrink factor when the table is wider than the space it gets.</summary>
-    double Fit(double width) => Math.Min(1, width / NaturalWidth(inputs, outputs));
+    double Fit(double width) => Math.Min(1, width / NaturalWidth(inputs, outputs, resultsOnly));
 
     protected override Size MeasureOverride(Size available)
     {
@@ -68,45 +74,46 @@ public sealed class TruthTable : Control
         return new Size(w, (HeaderH + ins.Length * RowH + Pad) * Fit(w));
     }
 
+    enum Col { In, Want, Got }
+
     public override void Render(DrawingContext ctx)
     {
         if (ins.Length == 0) return;
         double fit = Fit(Bounds.Width);
         using var _ = ctx.PushTransform(Matrix.CreateScale(fit, fit));
         double width = Bounds.Width / fit;
-        double gap = Gap;
 
-        // Column x positions: inputs | wanted | yours | mark
-        var xs = new List<double>();
+        (string Label, string[] Names, Col Kind)[] groups = resultsOnly
+            ? [("Inputs", inputs, Col.In), ("Outputs", outputs, Col.Got)]
+            : [("Inputs", inputs, Col.In), ("Wanted", outputs, Col.Want), ("Yours", outputs, Col.Got)];
+
+        // Lay out the columns group by group.
+        var cols = new List<(double X, Col Kind, int Index)>();
+        var groupStarts = new List<double>();
         double x = Pad;
-        double inStart = x;
-        foreach (var n in inputs) { xs.Add(x); x += ColW(n); }
-        double wantStart = x + gap;
-        x = wantStart;
-        foreach (var n in outputs) { xs.Add(x); x += ColW(n); }
-        double gotStart = x + gap;
-        x = gotStart;
-        foreach (var n in outputs) { xs.Add(x); x += ColW(n); }
+        foreach (var g in groups)
+        {
+            if (groupStarts.Count > 0) x += Gap;
+            groupStarts.Add(x);
+            ctx.DrawText(Ui(g.Label, Tokens.TextMuted), new Point(x, 2));
+            for (int i = 0; i < g.Names.Length; i++)
+            {
+                ctx.DrawText(Mono(g.Names[i], Tokens.TextSecondary, 11), new Point(x, 18));
+                cols.Add((x, g.Kind, i));
+                x += ColW(g.Names[i]);
+            }
+        }
         double markX = x + 6;
-
-        // Group labels and column names
-        ctx.DrawText(Ui("Inputs", Tokens.TextMuted), new Point(inStart, 2));
-        ctx.DrawText(Ui("Wanted", Tokens.TextMuted), new Point(wantStart, 2));
-        ctx.DrawText(Ui("Yours", Tokens.TextMuted), new Point(gotStart, 2));
-        var names = inputs.Concat(outputs).Concat(outputs).ToArray();
-        for (int i = 0; i < names.Length; i++)
-            ctx.DrawText(Mono(names[i], Tokens.TextSecondary, 11), new Point(xs[i], 18));
         ctx.FillRectangle(Tokens.BorderDefault, new Rect(0, HeaderH - 3, width, 1));
-
         var sep = new Pen(Tokens.BorderSubtle, 1);
-        ctx.DrawLine(sep, new Point(wantStart - gap / 2, 18), new Point(wantStart - gap / 2, HeaderH + ins.Length * RowH));
-        ctx.DrawLine(sep, new Point(gotStart - gap / 2, 18), new Point(gotStart - gap / 2, HeaderH + ins.Length * RowH));
+        foreach (var gx in groupStarts.Skip(1))
+            ctx.DrawLine(sep, new Point(gx - Gap / 2, 18), new Point(gx - Gap / 2, HeaderH + ins.Length * RowH));
 
         for (int r = 0; r < ins.Length; r++)
         {
             double y = HeaderH + r * RowH;
-            bool shown = r < revealed;
-            bool pass = !shown || want[r].AsSpan().SequenceEqual(got[r]);
+            bool shown = resultsOnly || r < revealed;
+            bool pass = resultsOnly || !shown || want[r].AsSpan().SequenceEqual(got[r]);
             var row = new Rect(0, y, width, RowH);
             if (r == liveRow)
             {
@@ -115,21 +122,20 @@ public sealed class TruthTable : Control
             }
             else if (!pass) ctx.FillRectangle(Tokens.DangerMuted, row);
 
-            var cells = ins[r].Concat(want[r]).Concat(got[r]).ToArray();
-            for (int i = 0; i < cells.Length; i++)
+            foreach (var (cx, kind, i) in cols)
             {
-                bool isGot = i >= inputs.Length + outputs.Length;
+                bool value = kind switch { Col.In => ins[r][i], Col.Want => want[r][i], _ => got[r][i] };
+                bool isGot = kind == Col.Got;
                 if (isGot && !shown)
                 {
-                    ctx.DrawText(Mono("·", Tokens.TextFaint), new Point(xs[i], y + 2));
+                    ctx.DrawText(Mono("·", Tokens.TextFaint), new Point(cx, y + 2));
                     continue;
                 }
-                IBrush b = cells[i]
-                    ? (isGot && !pass ? Tokens.Danger : Tokens.Accent)
-                    : (isGot && !pass ? Tokens.Danger : Tokens.TextFaint);
-                ctx.DrawText(Mono(cells[i] ? "1" : "0", b), new Point(xs[i], y + 2));
+                IBrush b = isGot && !pass ? Tokens.Danger : value ? Tokens.Accent : Tokens.TextFaint;
+                ctx.DrawText(Mono(value ? "1" : "0", b), new Point(cx, y + 2));
             }
-            if (shown) ctx.DrawText(Mono(pass ? "✓" : "✗", pass ? Tokens.Accent : Tokens.Danger), new Point(markX, y + 2));
+            if (shown && !resultsOnly)
+                ctx.DrawText(Mono(pass ? "✓" : "✗", pass ? Tokens.Accent : Tokens.Danger), new Point(markX, y + 2));
         }
     }
 }

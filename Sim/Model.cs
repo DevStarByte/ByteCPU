@@ -43,7 +43,7 @@ public sealed class CircuitData
     public int PartCount => Nodes.Count(n => !n.IsIO);
 }
 
-public enum ChipCategory { Gate, Arithmetic, Routing, Shader }
+public enum ChipCategory { Gate, Arithmetic, Routing, Shader, Custom }
 
 /// <summary>A component type: its pins and its logic.</summary>
 public sealed class ChipSpec
@@ -59,7 +59,7 @@ public sealed class ChipSpec
     public int Cost { get; init; }
 }
 
-public enum LevelKind { Lesson, Contract, Sandbox }
+public enum LevelKind { Lesson, Contract, Sandbox, Workshop }
 
 public sealed class Level
 {
@@ -94,6 +94,7 @@ public sealed class Level
     {
         LevelKind.Lesson => "Tutorial",
         LevelKind.Contract => "Contracts",
+        LevelKind.Workshop => "Workshop",
         _ => "Free build",
     };
 

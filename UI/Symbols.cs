@@ -1,0 +1,167 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Media;
+using ByteGPU.Sim;
+
+namespace ByteGPU.UI;
+
+/// <summary>
+/// Schematic symbols: ANSI/IEEE distinctive shapes for the gates (AND, NAND, OR, XOR, NOT),
+/// IEC block symbols for composite chips (Σ adders, = comparator, MUX trapezoid) and a
+/// rendered 8x8 preview for shader chips.
+/// </summary>
+public static class Symbols
+{
+    const double Bubble = 3.5;
+
+    /// <summary>Natural size of a part's symbol in board units.</summary>
+    public static Size BoxSize(string type) => type switch
+    {
+        "NOT" => new Size(36, 26),
+        "NAND" or "AND" or "OR" or "XOR" => new Size(46, 40),
+        _ => new Size(40, 40),
+    };
+
+    public static bool IsGateShape(string type) => type is "NOT" or "NAND" or "AND" or "OR" or "XOR";
+
+    /// <summary>Where an input lead at height <paramref name="y"/> meets the symbol outline.</summary>
+    public static double InputX(string type, Rect b, double y)
+    {
+        double f = Math.Clamp((y - b.Y) / b.Height, 0, 1);
+        return type switch
+        {
+            "OR" => b.X + 4 * OrBackDepth(b.Width) * f * (1 - f),
+            "XOR" => b.X + 4 * OrBackDepth(b.Width - 6) * f * (1 - f),
+            "NOT" => b.X,
+            _ => b.X,
+        };
+    }
+
+    static double OrBackDepth(double w) => w * 0.15;
+
+    public static Point Output(Rect b) => new(b.Right, b.Center.Y);
+
+    public static void Draw(DrawingContext ctx, string type, Rect b, IPen pen, IBrush? fill = null)
+    {
+        switch (type)
+        {
+            case "AND":
+                ctx.DrawGeometry(fill, pen, And(b));
+                break;
+            case "NAND":
+                ctx.DrawGeometry(fill, pen, And(b.WithWidth(b.Width - Bubble * 2)));
+                ctx.DrawEllipse(fill, pen, new Point(b.Right - Bubble, b.Center.Y), Bubble, Bubble);
+                break;
+            case "OR":
+                ctx.DrawGeometry(fill, pen, Or(b));
+                break;
+            case "XOR":
+                ctx.DrawGeometry(fill, pen, Or(new Rect(b.X + 6, b.Y, b.Width - 6, b.Height)));
+                ctx.DrawGeometry(null, pen, OrBack(new Rect(b.X, b.Y, b.Width - 6, b.Height)));
+                break;
+            case "NOT":
+                ctx.DrawGeometry(fill, pen, Triangle(b.WithWidth(b.Width - Bubble * 2)));
+                ctx.DrawEllipse(fill, pen, new Point(b.Right - Bubble, b.Center.Y), Bubble, Bubble);
+                break;
+            case "HALF ADD" or "FULL ADD" or "ADD2":
+                Block(ctx, b, pen, fill, "Σ");
+                break;
+            case "EQ3":
+                Block(ctx, b, pen, fill, "=");
+                break;
+            case "MUX":
+                ctx.DrawGeometry(fill, pen, Mux(b));
+                break;
+            default:
+                if (Library.Chips.TryGetValue(type, out var spec) && spec.Category == ChipCategory.Shader)
+                    ShaderPreview(ctx, spec, b, pen);
+                break;
+        }
+    }
+
+    static StreamGeometry And(Rect b)
+    {
+        double r = b.Height / 2;
+        var g = new StreamGeometry();
+        using var c = g.Open();
+        c.BeginFigure(b.TopLeft, true);
+        c.LineTo(new Point(b.Right - r, b.Y));
+        c.ArcTo(new Point(b.Right - r, b.Bottom), new Size(r, r), 0, false, SweepDirection.Clockwise);
+        c.LineTo(b.BottomLeft);
+        c.EndFigure(true);
+        return g;
+    }
+
+    static StreamGeometry Or(Rect b)
+    {
+        double back = OrBackDepth(b.Width) * 2;
+        var g = new StreamGeometry();
+        using var c = g.Open();
+        c.BeginFigure(b.TopLeft, true);
+        c.QuadraticBezierTo(new Point(b.X + b.Width * 0.62, b.Y), new Point(b.Right, b.Center.Y));
+        c.QuadraticBezierTo(new Point(b.X + b.Width * 0.62, b.Bottom), b.BottomLeft);
+        c.QuadraticBezierTo(new Point(b.X + back, b.Center.Y), b.TopLeft);
+        c.EndFigure(true);
+        return g;
+    }
+
+    static StreamGeometry OrBack(Rect b)
+    {
+        double back = OrBackDepth(b.Width) * 2;
+        var g = new StreamGeometry();
+        using var c = g.Open();
+        c.BeginFigure(b.BottomLeft, false);
+        c.QuadraticBezierTo(new Point(b.X + back, b.Center.Y), b.TopLeft);
+        c.EndFigure(false);
+        return g;
+    }
+
+    static StreamGeometry Triangle(Rect b)
+    {
+        var g = new StreamGeometry();
+        using var c = g.Open();
+        c.BeginFigure(b.TopLeft, true);
+        c.LineTo(new Point(b.Right, b.Center.Y));
+        c.LineTo(b.BottomLeft);
+        c.EndFigure(true);
+        return g;
+    }
+
+    static StreamGeometry Mux(Rect b)
+    {
+        var g = new StreamGeometry();
+        using var c = g.Open();
+        c.BeginFigure(b.TopLeft, true);
+        c.LineTo(new Point(b.Right, b.Y + b.Height * 0.22));
+        c.LineTo(new Point(b.Right, b.Bottom - b.Height * 0.22));
+        c.LineTo(b.BottomLeft);
+        c.EndFigure(true);
+        return g;
+    }
+
+    static void Block(DrawingContext ctx, Rect b, IPen pen, IBrush? fill, string mark)
+    {
+        ctx.DrawRectangle(fill, pen, b);
+        var t = new FormattedText(mark, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(Tokens.Display, FontStyle.Normal, FontWeight.Bold), b.Height * 0.55, pen.Brush);
+        ctx.DrawText(t, new Point(b.Center.X - t.Width / 2, b.Center.Y - t.Height / 2));
+    }
+
+    static readonly Dictionary<string, bool[]> PreviewCache = [];
+
+    /// <summary>The shader's actual output for all 64 pixels, as a tiny screen.</summary>
+    static void ShaderPreview(DrawingContext ctx, ChipSpec spec, Rect b, IPen pen)
+    {
+        if (!PreviewCache.TryGetValue(spec.Name, out var px))
+        {
+            px = new bool[64];
+            for (int i = 0; i < 64; i++) px[i] = spec.Eval(Evaluator.Row(i, 6))[0];
+            PreviewCache[spec.Name] = px;
+        }
+        ctx.DrawRectangle(null, pen, b);
+        double cell = (b.Width - 4) / 8;
+        for (int i = 0; i < 64; i++)
+            if (px[i])
+                ctx.FillRectangle(pen.Brush!, new Rect(b.X + 2 + (i & 7) * cell, b.Y + 2 + (i >> 3) * cell, cell - 0.6, cell - 0.6));
+    }
+}

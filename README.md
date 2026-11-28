@@ -1,0 +1,45 @@
+# ByteGPU
+
+A logic-circuit puzzle game: start with a single NAND gate, build your own chips, then take contracts wiring up smart fridges, drones and finally a GPU.
+
+Built with C#, .NET 11 and [Avalonia](https://avaloniaui.net).
+
+## The game
+
+- **Tutorial.** Nine lessons take you from a lone NAND gate to inverters, adders, a selector and a comparator. Every chip you build is added to your parts, and an on-board coach walks you through the first steps.
+- **Contracts.** After the tutorial, clients post jobs on a contract board: fridge door logic, an espresso machine interlock, garage door safety, a drone that flies home, a bank vault and more. Offers are drawn at random from what your rank allows.
+- **Budgets.** Parts cost credits. Stay within the client's budget and you keep the fee minus the cost of your parts. Rebuild a delivered job more cheaply to earn the difference.
+- **Ranks.** Profits raise your rank from Apprentice to Chip architect, and higher ranks unlock bigger clients.
+- **The GPU.** A game studio hires you to build their graphics chip: your circuit becomes a pixel shader that runs once for every pixel of an 8×8 screen, ending with a full-colour frame.
+
+Test results only appear once you run the tests. The run plays every input combination through your board while signals flow along the wires.
+
+## Build and run
+
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download).
+
+```sh
+dotnet run
+```
+
+Progress is saved to your local app data folder (`~/.local/share/ByteGPU/save.json` on Linux).
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Drag from pin to pin | Connect a wire |
+| Click an input | Flip it between 0 and 1 |
+| Right-click | Remove a part or wire |
+| Shift + click | Place several of the same part |
+| Scroll / Home | Zoom / fit the board to the view |
+| Esc | Pause menu |
+| F11 | Fullscreen |
+
+## License
+
+Copyright (c) 2026 DevStarByte
+
+ByteGPU is source-available under the [PolyForm Strict License 1.0.0](LICENSE.md): you may use it for noncommercial purposes, but not distribute it, modify it or build on it.
+
+Bundled fonts, icons and libraries keep their own licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

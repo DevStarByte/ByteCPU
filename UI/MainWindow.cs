@@ -1,0 +1,283 @@
+using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using ByteGPU.Sim;
+
+namespace ByteGPU.UI;
+
+/// <summary>
+/// Game shell: switches between the title, level select and play screens, and stacks overlays
+/// (pause, settings, how to play, level complete) on top. Esc steps back one layer.
+/// </summary>
+public sealed class MainWindow : Window
+{
+    readonly SaveGame save = SaveGame.Load();
+    readonly TitleScreen title;
+    readonly CareerScreen career;
+    readonly GameScreen game;
+    readonly Panel overlayLayer = new();
+    readonly Stack<Control> overlays = new();
+    Control? currentScreen;
+
+    public MainWindow(string? startLevel = null)
+    {
+        Title = "ByteGPU";
+        Width = 1440;
+        Height = 900;
+        MinWidth = 1100;
+        MinHeight = 640;
+        Background = Tokens.BgBase;
+
+        ApplySettings();
+        Career.Migrate(save);
+        save.Save();
+
+        title = new TitleScreen(save);
+        career = new CareerScreen(save);
+        game = new GameScreen(save);
+
+        title.ContinueChosen += () => Play(Career.NextUp(save));
+        title.TutorialChosen += () => ShowCareer(CareerScreen.Mode.Tutorial);
+        title.ContractsChosen += () => ShowCareer(CareerScreen.Mode.Contracts);
+        title.SandboxChosen += () => Play(Library.Levels.First(l => l.IsSandbox));
+        title.HowToChosen += ShowHowTo;
+        title.SettingsChosen += ShowSettings;
+        title.QuitChosen += Quit;
+
+        career.LevelChosen += level =>
+        {
+            if (level.Kind == LevelKind.Contract) ShowBrief(level);
+            else Play(level);
+        };
+        career.BackChosen += ShowTitle;
+
+        game.PauseRequested += ShowPause;
+        game.Passed += r => DispatcherTimer.RunOnce(() => ShowLevelComplete(r), TimeSpan.FromMilliseconds(650));
+
+        var screens = new Panel { Children = { title, career, game } };
+        foreach (Control s in screens.Children)
+        {
+            s.IsVisible = false;
+            s.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220) }];
+        }
+        Content = new Panel { Children = { screens, overlayLayer } };
+
+        var direct = startLevel is null ? null : Library.Levels.FirstOrDefault(l => l.Id == startLevel);
+        if (direct is not null) Play(direct);
+        else ShowTitle();
+    }
+
+    /// <summary>Starts a test run on the play screen (used by the --autorun developer flag).</summary>
+    public void StartTests() => game.StartTests();
+
+    /// <summary>Developer aid for screenshots: open a named screen or overlay.</summary>
+    public void DevShow(string what)
+    {
+        switch (what)
+        {
+            case "tutorial": ShowCareer(CareerScreen.Mode.Tutorial); break;
+            case "contracts": ShowCareer(CareerScreen.Mode.Contracts); break;
+            case var b when b.StartsWith("brief:"):
+                ShowCareer(CareerScreen.Mode.Contracts);
+                ShowBrief(Library.Levels.First(l => l.Id == b[6..]));
+                break;
+            case "pause": ShowPause(); break;
+            case "settings": ShowSettings(); break;
+            case "howto": ShowHowTo(); break;
+        }
+    }
+
+    // ---------- screens ----------
+
+    void SwitchTo(Control screen)
+    {
+        CloseAllOverlays();
+        if (currentScreen == screen) return;
+        if (currentScreen == title) title.Hide();
+        if (currentScreen is not null) currentScreen.IsVisible = false;
+        currentScreen = screen;
+        screen.Opacity = 0;
+        screen.IsVisible = true;
+        Dispatcher.UIThread.Post(() => screen.Opacity = 1, DispatcherPriority.Render);
+    }
+
+    void ShowTitle()
+    {
+        SwitchTo(title);
+        title.Show();
+    }
+
+    void ShowCareer(CareerScreen.Mode mode)
+    {
+        SwitchTo(career);
+        career.Show(mode);
+    }
+
+    void ShowBrief(Level contract)
+    {
+        bool declinable = save.Board.Contains(contract.Id);
+        PushOverlay(Overlays.Brief(contract, save,
+            accept: () => Play(contract),
+            decline: declinable
+                ? () =>
+                {
+                    Career.Decline(save, contract);
+                    save.Save();
+                    CloseAllOverlays();
+                    Sound.Play(Sfx.Remove);
+                    career.Show(CareerScreen.Mode.Contracts);
+                }
+                : null,
+            back: CloseOverlay));
+    }
+
+    void Play(Level level)
+    {
+        SwitchTo(game);
+        game.Open(level);
+    }
+
+    // ---------- overlays ----------
+
+    void PushOverlay(Overlay o)
+    {
+        var scrim = new Border();
+        scrim.Classes.Add("scrim");
+        var host = new Panel
+        {
+            Opacity = 0,
+            Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(160) }],
+            Children = { scrim, o.Card },
+        };
+        if (overlays.TryPeek(out var below)) below.IsVisible = false;
+        overlays.Push(host);
+        overlayLayer.Children.Add(host);
+        Dispatcher.UIThread.Post(() =>
+        {
+            host.Opacity = 1;
+            o.Focus();
+        }, DispatcherPriority.Background);
+    }
+
+    void CloseOverlay()
+    {
+        if (!overlays.TryPop(out var top)) return;
+        overlayLayer.Children.Remove(top);
+        Sound.Play(Sfx.UiBack);
+        if (overlays.TryPeek(out var below))
+        {
+            below.IsVisible = true;
+            // Re-focus the first menu entry of the card underneath.
+            Dispatcher.UIThread.Post(() =>
+            {
+                below.GetLogicalDescendants().OfType<MenuList>().FirstOrDefault()?.FocusFirst();
+            }, DispatcherPriority.Background);
+        }
+        else if (currentScreen == game) game.FocusBoard();
+        else if (currentScreen == title) title.Show();
+    }
+
+    void CloseAllOverlays()
+    {
+        overlays.Clear();
+        overlayLayer.Children.Clear();
+    }
+
+    void ShowPause() => PushOverlay(Overlays.Pause(game.Current,
+        resume: CloseOverlay,
+        restart: () =>
+        {
+            CloseAllOverlays();
+            game.Restart();
+            game.FocusBoard();
+        },
+        howTo: ShowHowTo,
+        settings: ShowSettings,
+        mainMenu: ShowTitle,
+        quit: Quit));
+
+    void ShowHowTo() => PushOverlay(Overlays.HowTo(CloseOverlay));
+
+    void ShowSettings() => PushOverlay(Overlays.Settings(save.Settings,
+        changed: () =>
+        {
+            ApplySettings();
+            save.Save();
+            game.SyncSettings();
+        },
+        done: CloseOverlay));
+
+    void ShowLevelComplete(LevelPassed r)
+    {
+        if (currentScreen != game || game.Current != r.Level) return;
+        if (r.Level.Kind == LevelKind.Lesson)
+        {
+            // Lessons are cleared in order, so the first clear that completes the set ends the tutorial.
+            bool finished = r.FirstClear && Career.TutorialDone(save.Completed);
+            PushOverlay(Overlays.LessonComplete(r, finished,
+                next: () =>
+                {
+                    CloseAllOverlays();
+                    game.NextLevel();
+                    game.FocusBoard();
+                },
+                stay: CloseOverlay,
+                contracts: () => ShowCareer(CareerScreen.Mode.Contracts)));
+        }
+        else if (r.Level.Kind == LevelKind.Contract)
+        {
+            PushOverlay(Overlays.ContractComplete(r,
+                board: () => ShowCareer(CareerScreen.Mode.Contracts),
+                stay: CloseOverlay));
+        }
+    }
+
+    // ---------- settings & input ----------
+
+    void ApplySettings()
+    {
+        var s = save.Settings;
+        Sound.Muted = !s.SoundOn;
+        Sound.Volume = s.Volume / 100;
+        CircuitCanvas.FlowEnabled = s.SignalFlow;
+        WindowState = s.Fullscreen ? WindowState.FullScreen : WindowState.Normal;
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled) return;
+        switch (e.Key)
+        {
+            case Key.Escape when overlays.Count > 0:
+                CloseOverlay();
+                e.Handled = true;
+                break;
+            case Key.Escape when currentScreen == game && !game.IsRunning:
+                Sound.Play(Sfx.UiSelect);
+                ShowPause();
+                e.Handled = true;
+                break;
+            case Key.Escape when currentScreen == career:
+                Sound.Play(Sfx.UiBack);
+                ShowTitle();
+                e.Handled = true;
+                break;
+            case Key.F11:
+                save.Settings.Fullscreen = !save.Settings.Fullscreen;
+                save.Save();
+                ApplySettings();
+                e.Handled = true;
+                break;
+        }
+    }
+
+    static void Quit()
+    {
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime d) d.Shutdown();
+    }
+}

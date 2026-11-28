@@ -1,0 +1,276 @@
+namespace ByteGPU.Sim;
+
+/// <summary>All chip types and the campaign levels.</summary>
+public static class Library
+{
+    static readonly string[] XY = ["X0", "X1", "X2", "Y0", "Y1", "Y2"];
+
+    static int X(bool[] i) => (i[0] ? 1 : 0) | (i[1] ? 2 : 0) | (i[2] ? 4 : 0);
+    static int Y(bool[] i) => (i[3] ? 1 : 0) | (i[4] ? 2 : 0) | (i[5] ? 4 : 0);
+    static bool Bit(int v, int b) => ((v >> b) & 1) == 1;
+
+    static bool Checker(bool[] i) => i[1] ^ i[4];
+    static bool Diag(bool[] i) => X(i) == Y(i);
+    static bool Frame(bool[] i) => X(i) is 0 or 7 || Y(i) is 0 or 7;
+    static bool Stripes(bool[] i) => Bit(X(i) + Y(i), 1);
+
+    public static readonly Dictionary<string, ChipSpec> Chips = new ChipSpec[]
+    {
+        new() { Name = "NAND", Cost = 2, Inputs = ["A", "B"], Outputs = ["Y"], Eval = i => [!(i[0] && i[1])], Category = ChipCategory.Gate, IsGate = true },
+        new() { Name = "NOT", Cost = 2,  Inputs = ["A"], Outputs = ["Y"], Eval = i => [!i[0]], Category = ChipCategory.Gate, IsGate = true },
+        new() { Name = "AND", Cost = 3,  Inputs = ["A", "B"], Outputs = ["Y"], Eval = i => [i[0] && i[1]], Category = ChipCategory.Gate, IsGate = true },
+        new() { Name = "OR", Cost = 3,   Inputs = ["A", "B"], Outputs = ["Y"], Eval = i => [i[0] || i[1]], Category = ChipCategory.Gate, IsGate = true },
+        new() { Name = "XOR", Cost = 4,  Inputs = ["A", "B"], Outputs = ["Y"], Eval = i => [i[0] ^ i[1]], Category = ChipCategory.Gate, IsGate = true },
+        new() { Name = "HALF ADD", Cost = 6, Inputs = ["A", "B"], Outputs = ["SUM", "CARRY"], Eval = i => [i[0] ^ i[1], i[0] && i[1]], Category = ChipCategory.Arithmetic },
+        new() { Name = "FULL ADD", Cost = 9, Inputs = ["A", "B", "CIN"], Outputs = ["SUM", "COUT"],
+                Eval = i => { int s = (i[0] ? 1 : 0) + (i[1] ? 1 : 0) + (i[2] ? 1 : 0); return [Bit(s, 0), Bit(s, 1)]; }, Category = ChipCategory.Arithmetic },
+        new() { Name = "MUX", Cost = 6, Inputs = ["SEL", "A", "B"], Outputs = ["OUT"], Eval = i => [i[0] ? i[2] : i[1]], Category = ChipCategory.Routing },
+        new() { Name = "ADD2", Cost = 14, Inputs = ["A0", "A1", "B0", "B1"], Outputs = ["S0", "S1", "S2"],
+                Eval = i => { int s = (i[0] ? 1 : 0) + (i[1] ? 2 : 0) + (i[2] ? 1 : 0) + (i[3] ? 2 : 0); return [Bit(s, 0), Bit(s, 1), Bit(s, 2)]; }, Category = ChipCategory.Arithmetic },
+        new() { Name = "EQ3", Cost = 12, Inputs = ["A0", "A1", "A2", "B0", "B1", "B2"], Outputs = ["EQ"],
+                Eval = i => [i[0] == i[3] && i[1] == i[4] && i[2] == i[5]], Category = ChipCategory.Routing },
+        new() { Name = "CHECKER", Cost = 20, Inputs = XY, Outputs = ["ON"], Eval = i => [Checker(i)], Category = ChipCategory.Shader },
+        new() { Name = "DIAG", Cost = 20,    Inputs = XY, Outputs = ["ON"], Eval = i => [Diag(i)], Category = ChipCategory.Shader },
+        new() { Name = "FRAME", Cost = 20,   Inputs = XY, Outputs = ["ON"], Eval = i => [Frame(i)], Category = ChipCategory.Shader },
+        new() { Name = "STRIPES", Cost = 20, Inputs = XY, Outputs = ["ON"], Eval = i => [Stripes(i)], Category = ChipCategory.Shader },
+    }.ToDictionary(c => c.Name);
+
+    static int N(bool[] i, int from, int count)
+    {
+        int v = 0;
+        for (int b = 0; b < count; b++) if (i[from + b]) v |= 1 << b;
+        return v;
+    }
+
+    public static readonly Level[] Levels =
+    [
+        // ---------- Tutorial: build the basic chips, one lesson at a time ----------
+        new() { Id = "not", Kind = LevelKind.Lesson, Title = "Inverter", Unlocks = "NOT",
+            Inputs = ["A"], Outputs = ["OUT"], Spec = Chips["NOT"].Eval,
+            Description = "Every chip starts with a single gate. A NAND outputs 0 only when both of its inputs are 1.\n\nBuild a NOT: OUT must always be the opposite of A. The coach on the board will walk you through it." },
+        new() { Id = "and", Kind = LevelKind.Lesson, Title = "Both", Unlocks = "AND",
+            Inputs = ["A", "B"], Outputs = ["OUT"], Spec = Chips["AND"].Eval,
+            Description = "OUT is 1 only when A and B are both 1.\n\nYou now have NOT. NAND means \"not AND\"..." },
+        new() { Id = "or", Kind = LevelKind.Lesson, Title = "Either", Unlocks = "OR",
+            Inputs = ["A", "B"], Outputs = ["OUT"], Spec = Chips["OR"].Eval,
+            Description = "OUT is 1 when A or B (or both) is 1.\n\nHint: A OR B is the same as NOT(NOT A AND NOT B)." },
+        new() { Id = "xor", Kind = LevelKind.Lesson, Title = "Different", Unlocks = "XOR",
+            Inputs = ["A", "B"], Outputs = ["OUT"], Spec = Chips["XOR"].Eval,
+            Description = "OUT is 1 when A and B differ.\n\nXOR is the heart of binary addition." },
+        new() { Id = "half", Kind = LevelKind.Lesson, Title = "Half Adder", Unlocks = "HALF ADD",
+            Inputs = ["A", "B"], Outputs = ["SUM", "CARRY"], Spec = Chips["HALF ADD"].Eval,
+            Description = "Add two 1-bit numbers. 1 + 1 = 10 in binary: SUM is the low bit, CARRY the high bit." },
+        new() { Id = "full", Kind = LevelKind.Lesson, Title = "Full Adder", Unlocks = "FULL ADD",
+            Inputs = ["A", "B", "CIN"], Outputs = ["SUM", "COUT"], Spec = Chips["FULL ADD"].Eval,
+            Description = "Add three bits: A + B + CIN. Chain these and you can add numbers of any width.\n\nHint: two half adders and one more gate." },
+        new() { Id = "mux", Kind = LevelKind.Lesson, Title = "Selector", Unlocks = "MUX",
+            Inputs = ["SEL", "A", "B"], Outputs = ["OUT"], Spec = Chips["MUX"].Eval,
+            Description = "A multiplexer routes data. When SEL is 0, OUT = A. When SEL is 1, OUT = B." },
+        new() { Id = "add2", Kind = LevelKind.Lesson, Title = "2-bit Adder", Unlocks = "ADD2",
+            Inputs = ["A0", "A1", "B0", "B1"], Outputs = ["S0", "S1", "S2"], Spec = Chips["ADD2"].Eval,
+            Description = "Add two 2-bit numbers (0 to 3). A0 and B0 are the low bits. The result S2 S1 S0 goes up to 6." },
+        new() { Id = "eq3", Kind = LevelKind.Lesson, Title = "Comparator", Unlocks = "EQ3",
+            Inputs = ["A0", "A1", "A2", "B0", "B1", "B2"], Outputs = ["EQ"], Spec = Chips["EQ3"].Eval,
+            Description = "EQ is 1 when the 3-bit numbers A and B are equal.\n\nTwo bits are equal when they are NOT different. Finish this and the contract board opens." },
+
+        // ---------- Contracts: real devices for (fictional) clients ----------
+        new() { Id = "fridge-door", Kind = LevelKind.Contract, Budget = 15, Title = "Fridge door module",
+            Client = "FrostLine Appliances", Contact = "Mara Lind, product lead", Payout = 150,
+            Inputs = ["DOOR", "TIMER"], Outputs = ["LIGHT", "ALARM"],
+            Spec = i => [i[0], i[0] && i[1]],
+            Description = "Our new smart fridge needs its door logic.\n\nWhen the DOOR is open (1), the LIGHT comes on. TIMER goes to 1 once the door has been open for 30 seconds: if the door is open and the timer has run out, sound the ALARM." },
+        new() { Id = "brew", Kind = LevelKind.Contract, Budget = 30, Title = "Espresso interlock",
+            Client = "Brewmaster", Contact = "Teo Vance, hardware", Payout = 200,
+            Inputs = ["WATER", "BEANS", "CUP", "BUTTON"], Outputs = ["BREW", "REFILL"],
+            Spec = i => [i[0] && i[1] && i[2] && i[3], !i[0] || !i[1]],
+            Description = "Customers keep brewing onto the drip tray.\n\nOnly BREW when there is WATER, there are BEANS, a CUP is in place and the BUTTON is pressed. Light the REFILL lamp whenever the water or the beans run out." },
+        new() { Id = "fridge-cool", Kind = LevelKind.Contract, Budget = 24, Title = "Compressor control",
+            Client = "FrostLine Appliances", Contact = "Mara Lind, product lead", Payout = 250,
+            Inputs = ["TEMP_HI", "DEFROST", "DOOR"], Outputs = ["COOL", "FAN"],
+            Spec = i => { bool cool = i[0] && !i[1]; return [cool, cool || i[2]]; },
+            Description = "The door module was perfect. Now the cooling.\n\nRun the compressor (COOL) when the temperature is too high (TEMP_HI), but never during a DEFROST cycle. The FAN runs whenever the compressor does, and also while the DOOR is open so cold air keeps circulating." },
+        new() { Id = "garage", Kind = LevelKind.Contract, Budget = 40, Title = "Garage door safety",
+            Client = "SafeHaven Doors", Contact = "Ruth Okafor, safety engineer", Payout = 300, MinCredits = 250,
+            Inputs = ["OPEN", "CLOSE", "BLOCKED"], Outputs = ["UP", "DOWN"],
+            Spec = i => [i[0] || (i[1] && i[2]), i[1] && !i[2] && !i[0]],
+            Description = "Safety first. The door has two buttons and a light beam that reports BLOCKED when something is under it.\n\nDrive the motor UP when OPEN is pressed, or when CLOSE is pressed but the path is blocked (back off!). Drive it DOWN only when CLOSE is pressed, nothing is blocking, and OPEN is not pressed." },
+        new() { Id = "keypad", Kind = LevelKind.Contract, Budget = 35, Title = "Keypad lock",
+            Client = "Harbor Security", Contact = "Ines Duarte, field ops", Payout = 350, MinCredits = 250,
+            Inputs = ["K0", "K1", "K2", "ARMED"], Outputs = ["UNLOCK", "ALARM"],
+            Spec = i => { bool code = i[0] && !i[1] && i[2]; return [code, i[3] && !code]; },
+            Description = "Our warehouse keypad sends a 3-bit code on K0 (low bit) to K2. The secret code is 5, which is 101 in binary.\n\nUNLOCK when the code is exactly 5. If the system is ARMED and the code is wrong, raise the ALARM." },
+        new() { Id = "elevator", Kind = LevelKind.Contract, Budget = 30, Title = "Floor arrival",
+            Client = "Skyward Lifts", Contact = "Jun Park, controls", Payout = 400, MinCredits = 700,
+            Inputs = ["CUR0", "CUR1", "CUR2", "DST0", "DST1", "DST2"], Outputs = ["STOP"],
+            Spec = i => [N(i, 0, 3) == N(i, 3, 3)],
+            Description = "Our lifts serve 8 floors. The car reports its current floor on CUR (3 bits, CUR0 is the low bit) and the passenger's destination on DST.\n\nSignal STOP when the car has arrived at the destination floor." },
+        new() { Id = "icemaker", Kind = LevelKind.Contract, Budget = 30, Title = "Ice dispenser",
+            Client = "FrostLine Appliances", Contact = "Mara Lind, product lead", Payout = 380, MinCredits = 700,
+            Inputs = ["MODE", "CUBED", "CRUSHED", "LOCK"], Outputs = ["CHUTE"],
+            Spec = i => [!i[3] && (i[0] ? i[2] : i[1])],
+            Description = "Premium models dispense two kinds of ice.\n\nMODE picks the type: 0 means cubed, 1 means crushed. Open the CHUTE when the selected type is requested (CUBED or CRUSHED), unless the child LOCK is on." },
+        new() { Id = "vending", Kind = LevelKind.Contract, Budget = 50, Title = "Coin counter",
+            Client = "CoinOp Vending", Contact = "Sal Moreno, owner", Payout = 450, MinCredits = 700,
+            Inputs = ["A0", "A1", "B0", "B1"], Outputs = ["T0", "T1", "T2", "VEND"],
+            Spec = i => { int t = N(i, 0, 2) + N(i, 2, 2); return [Bit(t, 0), Bit(t, 1), Bit(t, 2), t >= 3]; },
+            Description = "Our machines take coins in two slots. Each slot reports how many coins it holds, 0 to 3, as a 2-bit number (A1 A0 and B1 B0).\n\nShow the TOTAL on T2 T1 T0 and VEND once the total reaches 3 coins, the price of a snack." },
+        new() { Id = "crossing", Kind = LevelKind.Contract, Budget = 40, Title = "Pedestrian crossing",
+            Client = "Metro Transit", Contact = "Dana Wiik, traffic systems", Payout = 500, MinCredits = 700,
+            Inputs = ["WALK", "NIGHT", "SIREN"], Outputs = ["WALK_GO", "CAR_GO", "ALL_RED"],
+            Spec = i => { bool walk = i[0] && !i[1] && !i[2]; return [walk, !walk && !i[2], i[2]]; },
+            Description = "A crossing for a busy street.\n\nPedestrians get WALK_GO when someone pressed WALK, except at NIGHT (the crossing is closed) and whenever an emergency SIREN is near. Cars get CAR_GO whenever pedestrians don't, except during a siren: then every light shows ALL_RED." },
+
+        // ---------- More jobs for the random contract board ----------
+        new() { Id = "seatbelt", Kind = LevelKind.Contract, Budget = 20, Title = "Seatbelt chime",
+            Client = "Northway Motors", Contact = "Ola Brandt, cabin electronics", Payout = 160,
+            Inputs = ["IGNITION", "SEAT", "BELT"], Outputs = ["CHIME"],
+            Spec = i => [i[0] && i[1] && !i[2]],
+            Description = "Every car needs one.\n\nSound the CHIME when the IGNITION is on and someone is in the SEAT, but their BELT isn't buckled." },
+        new() { Id = "stairs", Kind = LevelKind.Contract, Budget = 24, Title = "Two-way stair light",
+            Client = "Casa Lights", Contact = "Pia Romero, installer", Payout = 180,
+            Inputs = ["DOWN_SW", "UP_SW", "MASTER"], Outputs = ["LIGHT"],
+            Spec = i => [(i[0] ^ i[1]) && !i[2]],
+            Description = "A light switch at the bottom of the stairs and one at the top. Flipping either one must toggle the LIGHT.\n\nThe house also has a MASTER off switch: when it's on, the light stays off whatever the stair switches say." },
+        new() { Id = "doorbell", Kind = LevelKind.Contract, Budget = 20, Title = "Smart doorbell",
+            Client = "Porchlight", Contact = "Eli Hart, firmware", Payout = 170,
+            Inputs = ["PRESS", "MOTION", "NIGHT"], Outputs = ["CHIME", "CAMERA", "LAMP"],
+            Spec = i => [i[0], i[0] || i[1], i[1] && i[2]],
+            Description = "Our doorbell does three things.\n\nCHIME when the button is PRESSed. Turn the CAMERA on when the button is pressed or there is MOTION on the porch. Switch the porch LAMP on for motion, but only at NIGHT." },
+        new() { Id = "sprinkler", Kind = LevelKind.Contract, Budget = 26, Title = "Garden sprinkler",
+            Client = "GreenThumb", Contact = "Noor Aziz, irrigation", Payout = 190,
+            Inputs = ["DRY", "RAIN", "DAY"], Outputs = ["WATER"],
+            Spec = i => [i[0] && !i[1] && !i[2]],
+            Description = "Water the lawn only when it needs it.\n\nOpen the valve (WATER) when the soil is DRY, it isn't RAINing, and it isn't DAYtime (watering at night wastes less)." },
+        new() { Id = "washer", Kind = LevelKind.Contract, Budget = 24, Title = "Washer door lock",
+            Client = "Spinner Home", Contact = "Lena Voss, appliance safety", Payout = 260, MinCredits = 250,
+            Inputs = ["RUNNING", "WATER", "HANDLE"], Outputs = ["LOCKED", "OPEN"],
+            Spec = i => { bool locked = i[0] || i[1]; return [locked, i[2] && !locked]; },
+            Description = "Nobody wants a flooded laundry room.\n\nKeep the door LOCKED while the drum is RUNNING or there is still WATER inside. When the HANDLE is pulled and the door isn't locked, OPEN it." },
+        new() { Id = "microwave", Kind = LevelKind.Contract, Budget = 32, Title = "Microwave interlock",
+            Client = "Kitchenly", Contact = "Omar Said, product safety", Payout = 280, MinCredits = 250,
+            Inputs = ["SHUT", "START", "TIME_LEFT"], Outputs = ["HEAT", "LAMP"],
+            Spec = i => { bool heat = i[0] && i[1] && i[2]; return [heat, !i[0] || heat]; },
+            Description = "The magnetron must never run with the door open.\n\nHEAT only when the door is SHUT, START was pressed and there is TIME_LEFT on the timer. The inside LAMP is on while the door is open, and while heating." },
+        new() { Id = "charger", Kind = LevelKind.Contract, Budget = 32, Title = "Battery charger",
+            Client = "VoltCell", Contact = "Tariq Lund, power systems", Payout = 300, MinCredits = 250,
+            Inputs = ["PLUGGED", "FULL", "HOT"], Outputs = ["CHARGE", "GREEN", "RED"],
+            Spec = i => [i[0] && !i[1] && !i[2], i[0] && i[1], i[2]],
+            Description = "A charger for our power banks.\n\nCHARGE while PLUGGED in, unless the battery is already FULL or running HOT. Light the GREEN lamp when it's plugged in and full. Light the RED lamp whenever it's too hot." },
+        new() { Id = "drone", Kind = LevelKind.Contract, Budget = 24, Title = "Return-to-home",
+            Client = "SkyBee Drones", Contact = "Mei Tan, flight software", Payout = 280, MinCredits = 250,
+            Inputs = ["BATT_LOW", "NO_SIG", "MANUAL"], Outputs = ["RETURN", "BEEP"],
+            Spec = i => [(i[0] || i[1]) && !i[2], i[0]],
+            Description = "Our drones keep flying away.\n\nFly home (RETURN) when the battery is low (BATT_LOW) or the controller signal is lost (NO_SIG), unless the pilot has taken MANUAL control. BEEP whenever the battery is low." },
+        new() { Id = "pool", Kind = LevelKind.Contract, Budget = 24, Title = "Pool gate alarm",
+            Client = "AquaSafe", Contact = "Ivo Petrov, safety", Payout = 260, MinCredits = 250,
+            Inputs = ["GATE", "ADULT", "NIGHT"], Outputs = ["ALARM"],
+            Spec = i => [i[0] && (!i[1] || i[2])],
+            Description = "Kids and pools don't mix.\n\nSound the ALARM when the pool GATE opens and no ADULT is nearby. At NIGHT the alarm sounds for any open gate, adult or not." },
+        new() { Id = "voter", Kind = LevelKind.Contract, Budget = 40, Title = "Triple-redundant sensor",
+            Client = "Orbital Avionics", Contact = "Freya Holm, avionics", Payout = 480, MinCredits = 700,
+            Inputs = ["A", "B", "C"], Outputs = ["VOTE", "FAULT"],
+            Spec = i => { int n = (i[0] ? 1 : 0) + (i[1] ? 1 : 0) + (i[2] ? 1 : 0); return [n >= 2, n is 1 or 2]; },
+            Description = "Aircraft carry three copies of every critical sensor.\n\nVOTE is whatever at least two of A, B and C agree on. Raise FAULT when the three sensors don't all agree.\n\nHint: count the ones. You have a chip that counts three bits." },
+        new() { Id = "parity", Kind = LevelKind.Contract, Budget = 30, Title = "Parity bit",
+            Client = "DataStream Networks", Contact = "Sana Iqbal, protocols", Payout = 420, MinCredits = 700,
+            Inputs = ["D0", "D1", "D2", "D3"], Outputs = ["PARITY"],
+            Spec = i => [i[0] ^ i[1] ^ i[2] ^ i[3]],
+            Description = "We add a check bit to every packet so we can spot flipped bits.\n\nPARITY must be 1 when an odd number of D0 to D3 are 1, so the total count of ones (data plus parity) is always even." },
+        new() { Id = "decoder", Kind = LevelKind.Contract, Budget = 60, Title = "Sign segment decoder",
+            Client = "Lumina Signs", Contact = "Rafael Cruz, LED signs", Payout = 520, MinCredits = 700,
+            Inputs = ["S0", "S1", "EN"], Outputs = ["L0", "L1", "L2", "L3"],
+            Spec = i => { int s = N(i, 0, 2); return [i[2] && s == 0, i[2] && s == 1, i[2] && s == 2, i[2] && s == 3]; },
+            Description = "Our shop sign has four lamps. The controller sends a lamp number on S1 S0 (0 to 3).\n\nLight exactly that lamp (L0 to L3) while the sign is ENabled, and none of them when it isn't." },
+        new() { Id = "greenhouse", Kind = LevelKind.Contract, Budget = 30, Title = "Greenhouse climate",
+            Client = "GreenThumb", Contact = "Noor Aziz, irrigation", Payout = 450, MinCredits = 700,
+            Inputs = ["T0", "T1", "WIND"], Outputs = ["VENT", "HEATER"],
+            Spec = i => { int t = N(i, 0, 2); return [t >= 2 && !i[2], t == 0]; },
+            Description = "The sprinklers worked out. Now the greenhouse.\n\nThe thermometer reports a temperature level from 0 (cold) to 3 (hot) on T1 T0. Open the VENT at level 2 or above, but never in strong WIND. Run the HEATER at level 0." },
+        new() { Id = "mux4", Kind = LevelKind.Contract, Budget = 45, Title = "4-way data selector",
+            Client = "DataStream Networks", Contact = "Sana Iqbal, protocols", Payout = 650, MinCredits = 1400,
+            Inputs = ["SEL0", "SEL1", "D0", "D1", "D2", "D3"], Outputs = ["OUT"],
+            Spec = i => [i[2 + N(i, 0, 2)]],
+            Description = "Our router picks one of four data lines.\n\nSEL1 SEL0 is a line number from 0 to 3. Pass that data line (D0 to D3) through to OUT." },
+        new() { Id = "pinball", Kind = LevelKind.Contract, Budget = 45, Title = "Score adder",
+            Client = "Arcadia Pinball", Contact = "Bea Lindqvist, cabinet hardware", Payout = 650, MinCredits = 1400,
+            Inputs = ["A0", "A1", "B0", "B1", "CIN"], Outputs = ["S0", "S1", "COUT"],
+            Spec = i => { int t = N(i, 0, 2) + N(i, 2, 2) + (i[4] ? 1 : 0); return [Bit(t, 0), Bit(t, 1), Bit(t, 2)]; },
+            Description = "Our score counter is built from 2-bit slices chained together.\n\nAdd A (A1 A0) and B (B1 B0) plus the carry coming in from the slice below (CIN). Output the 2-bit sum on S1 S0 and the carry out to the next slice on COUT." },
+        new() { Id = "vault", Kind = LevelKind.Contract, Budget = 36, Title = "Two-person vault",
+            Client = "Ironclad Bank", Contact = "Victor Hale, security", Payout = 600, MinCredits = 1400,
+            Inputs = ["KEY_A", "KEY_B", "TIMELOCK"], Outputs = ["OPEN", "ALERT"],
+            Spec = i => [i[0] && i[1] && !i[2], i[2] && (i[0] || i[1])],
+            Description = "Our vault needs two managers turning their keys at the same time.\n\nOPEN only when KEY_A and KEY_B are both turned and the TIMELOCK isn't active. If anyone turns a key while the time lock is active, send an ALERT to the security desk." },
+
+        // Lumen Games hires you for graphics work: the shader jobs.
+        new() { Id = "checker", Kind = LevelKind.Contract, Budget = 20, Story = true, Title = "Splash screen", Screen = true, Unlocks = "CHECKER",
+            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 600, MinCredits = 1400,
+            Inputs = XY, Outputs = ["ON"], Spec = Chips["CHECKER"].Eval,
+            Description = "We're building a console and we want our own graphics chip. You're the first engineer we've hired for it.\n\nYour circuit is now a pixel shader: it runs once for every pixel of an 8×8 screen, given that pixel's X and Y (3 bits each). For the boot logo, render a checkerboard of 2×2 squares." },
+        new() { Id = "diag", Kind = LevelKind.Contract, Budget = 30, Story = true, Title = "Loading bar", Screen = true, Unlocks = "DIAG",
+            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 600, MinCredits = 1400, Requires = ["checker"],
+            Inputs = XY, Outputs = ["ON"], Spec = Chips["DIAG"].Eval,
+            Description = "The loading screen needs a diagonal sweep.\n\nLight up the pixels where X equals Y. You built something for this already." },
+        new() { Id = "frame", Kind = LevelKind.Contract, Budget = 70, Story = true, Title = "HUD border", Screen = true, Unlocks = "FRAME",
+            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 700, MinCredits = 1400, Requires = ["diag"],
+            Inputs = XY, Outputs = ["ON"], Spec = Chips["FRAME"].Eval,
+            Description = "Draw a 1-pixel border around the screen for the HUD: X is 0 or 7, or Y is 0 or 7.\n\n7 is 111 in binary, 0 is 000." },
+        new() { Id = "stripes", Kind = LevelKind.Contract, Budget = 40, Story = true, Title = "Speed lines", Screen = true, Unlocks = "STRIPES",
+            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 700, MinCredits = 1400, Requires = ["frame"],
+            Inputs = XY, Outputs = ["ON"], Spec = Chips["STRIPES"].Eval,
+            Description = "Racing mode needs diagonal speed lines: a pixel is ON when bit 1 of (X + Y) is set.\n\nOnly the low two bits of X and Y matter. Your adder can help." },
+        new() { Id = "final", Kind = LevelKind.Contract, Budget = 100, Story = true, Title = "First frame (RGB)", Screen = true,
+            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 1500, MinCredits = 1400,
+            Requires = ["diag", "frame", "stripes"],
+            Inputs = XY, Outputs = ["R", "G", "B"],
+            Spec = i => [Frame(i), Diag(i), Stripes(i) && !Frame(i)],
+            Description = "The big one: the first full-colour frame from our own chip. Each pixel now has three outputs.\n\nR = border\nG = diagonal\nB = speed lines, but not on the border\n\nYour shader chips will make this quick." },
+
+        new() { Id = "sandbox", Kind = LevelKind.Sandbox, Title = "Sandbox",
+            Inputs = ["IN0", "IN1", "IN2", "IN3"], Outputs = ["OUT0", "OUT1", "OUT2", "OUT3"],
+            Description = "Free build with every chip you've unlocked. No tests: click inputs to toggle them and watch the signals flow." },
+    ];
+
+    public static int InCount(Node n) => n.Type switch
+    {
+        "IN" => 0,
+        "OUT" => 1,
+        _ => Chips[n.Type].Inputs.Length,
+    };
+
+    public static int OutCount(Node n) => n.Type switch
+    {
+        "IN" => 1,
+        "OUT" => 0,
+        _ => Chips[n.Type].Outputs.Length,
+    };
+
+    /// <summary>Parts the player may use in a level: NAND plus everything unlocked by other solved levels.</summary>
+    public static List<string> Available(Level level, ISet<string> completed)
+    {
+        var list = new List<string> { "NAND" };
+        foreach (var l in Levels)
+            if (l.Unlocks is { } u && completed.Contains(l.Id) && u != level.Unlocks)
+                list.Add(u);
+        return list;
+    }
+
+    public static CircuitData NewCircuit(Level level)
+    {
+        var c = new CircuitData();
+        double inTop = 48, outTop = 48 + (level.Inputs.Length - level.Outputs.Length) * 36;
+        for (int i = 0; i < level.Inputs.Length; i++) c.Add("IN", 0, inTop + i * 72, i);
+        for (int i = 0; i < level.Outputs.Length; i++) c.Add("OUT", 528, Math.Max(48, outTop) + i * 72, i);
+        return c;
+    }
+
+    /// <summary>Checks that a saved circuit still matches the level definition.</summary>
+    public static bool IsValid(CircuitData c, Level level)
+    {
+        if (c.Nodes.Any(n => !n.IsIO && !Chips.ContainsKey(n.Type))) return false;
+        var ins = c.Nodes.Where(n => n.Type == "IN").Select(n => n.Index).Order().ToList();
+        var outs = c.Nodes.Where(n => n.Type == "OUT").Select(n => n.Index).Order().ToList();
+        return ins.SequenceEqual(Enumerable.Range(0, level.Inputs.Length))
+            && outs.SequenceEqual(Enumerable.Range(0, level.Outputs.Length));
+    }
+}

@@ -1,0 +1,32 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ByteGPU.App"
+             Name="ByteGPU"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://ByteGPU/Themes/Tokens.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- Fluent overrides so built-in templates pick up the shared Byte palette -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <Color x:Key="SystemAccentColor">#00E5FF</Color>
+          <Color x:Key="SystemAccentColorLight1">#5FF0FF</Color>
+          <Color x:Key="SystemAccentColorDark1">#00B8CF</Color>
+          <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#080B10" />
+          <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#00E5FF" />
+          <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#5FF0FF" />
+          <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#00161A" />
+          <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#00161A" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://ByteGPU/Themes/Controls.axaml" />
+    <StyleInclude Source="avares://ByteGPU/Themes/Game.axaml" />
+  </Application.Styles>
+</Application>

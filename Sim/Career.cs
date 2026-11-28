@@ -1,0 +1,119 @@
+namespace ByteGPU.Sim;
+
+/// <summary>
+/// Career progression: the tutorial gate, a random board of contract offers, the fixed
+/// storyline jobs, profit-based credits and ranks.
+/// </summary>
+public static class Career
+{
+    public sealed record Rank(string Title, int Credits);
+
+    public static readonly Rank[] Ranks =
+    [
+        new("Apprentice", 0),
+        new("Technician", 250),
+        new("Engineer", 700),
+        new("Senior engineer", 1400),
+        new("Chip architect", 3000),
+    ];
+
+    public const int BoardSize = 4;
+
+    public static IEnumerable<Level> Lessons => Library.Levels.Where(l => l.Kind == LevelKind.Lesson);
+    public static IEnumerable<Level> Contracts => Library.Levels.Where(l => l.Kind == LevelKind.Contract);
+    public static IEnumerable<Level> Story => Contracts.Where(l => l.Story);
+    public static IEnumerable<Level> Pool => Contracts.Where(l => !l.Story);
+
+    public static Level ById(string id) => Library.Levels.First(l => l.Id == id);
+
+    public static bool TutorialDone(ISet<string> completed) => Lessons.All(l => completed.Contains(l.Id));
+
+    public static int Credits(SaveGame save) => save.Earnings.Values.Sum();
+
+    public static Rank RankFor(int credits) => Ranks.Last(r => credits >= r.Credits);
+
+    public static Rank? NextRank(int credits) => Ranks.FirstOrDefault(r => r.Credits > credits);
+
+    /// <summary>What the parts on a board cost, in credits.</summary>
+    public static int Cost(CircuitData c) =>
+        c.Nodes.Where(n => !n.IsIO && Library.Chips.ContainsKey(n.Type)).Sum(n => Library.Chips[n.Type].Cost);
+
+    /// <summary>Saves from before profits existed: count each delivered contract at its full payout.</summary>
+    public static void Migrate(SaveGame save)
+    {
+        foreach (var c in Contracts)
+            if (save.Completed.Contains(c.Id) && !save.Earnings.ContainsKey(c.Id))
+                save.Earnings[c.Id] = c.Payout;
+        if (save.BoardSeed == 0) save.BoardSeed = Random.Shared.Next(1, int.MaxValue);
+        RefillBoard(save);
+    }
+
+    /// <summary>A board job the player's rank allows (tutorial done, enough credits).</summary>
+    static bool Eligible(Level c, SaveGame save) =>
+        TutorialDone(save.Completed) && Credits(save) >= c.MinCredits && !save.Completed.Contains(c.Id);
+
+    /// <summary>Drops offers that are done or no longer valid, then fills empty slots with random eligible jobs.</summary>
+    public static void RefillBoard(SaveGame save, string? exclude = null)
+    {
+        save.Board.RemoveAll(id => Library.Levels.All(l => l.Id != id) || save.Completed.Contains(id));
+        while (save.Board.Count < BoardSize)
+        {
+            var candidates = Pool.Where(c => Eligible(c, save) && !save.Board.Contains(c.Id) && c.Id != exclude).ToList();
+            if (candidates.Count == 0) break;
+            var rng = new Random(unchecked(save.BoardSeed + save.BoardDraws++ * 7919));
+            save.Board.Add(candidates[rng.Next(candidates.Count)].Id);
+        }
+    }
+
+    /// <summary>Turn an offer down; another random job takes its slot.</summary>
+    public static void Decline(SaveGame save, Level c)
+    {
+        save.Board.Remove(c.Id);
+        RefillBoard(save, exclude: c.Id);
+    }
+
+    /// <summary>The next storyline job (shown as featured, even while still locked).</summary>
+    public static Level? FeaturedStory(ISet<string> completed) => Story.FirstOrDefault(l => !completed.Contains(l.Id));
+
+    public static IEnumerable<Level> Offers(SaveGame save) => save.Board.Select(ById);
+
+    /// <summary>Lessons in order; contracts when offered (board or storyline) or already delivered (to improve profit).</summary>
+    public static bool IsUnlocked(Level level, SaveGame save)
+    {
+        var completed = save.Completed;
+        switch (level.Kind)
+        {
+            case LevelKind.Sandbox:
+                return true;
+            case LevelKind.Lesson:
+                var lessons = Lessons.ToList();
+                int i = lessons.IndexOf(level);
+                return i == 0 || completed.Contains(lessons[i - 1].Id);
+            default:
+                if (completed.Contains(level.Id)) return true;
+                if (!TutorialDone(completed) || Credits(save) < level.MinCredits) return false;
+                return level.Story ? level.Requires.All(completed.Contains) : save.Board.Contains(level.Id);
+        }
+    }
+
+    /// <summary>Why a level is still locked, in the player's words.</summary>
+    public static string LockReason(Level level, SaveGame save)
+    {
+        var completed = save.Completed;
+        if (level.Kind == LevelKind.Lesson) return "Finish the previous lesson first.";
+        if (!TutorialDone(completed)) return "Finish the tutorial to open the contract board.";
+        if (Credits(save) < level.MinCredits) return $"Requires the rank {RankFor(level.MinCredits).Title}.";
+        var missing = level.Requires.Where(r => !completed.Contains(r)).Select(r => ById(r).Title).ToList();
+        return missing.Count > 0 ? $"Finish first: {string.Join(", ", missing)}." : "Not on offer right now.";
+    }
+
+    /// <summary>Where "Continue" should take the player.</summary>
+    public static Level NextUp(SaveGame save)
+    {
+        var completed = save.Completed;
+        return Lessons.FirstOrDefault(l => !completed.Contains(l.Id))
+            ?? (FeaturedStory(completed) is { } s && IsUnlocked(s, save) ? s : null)
+            ?? Offers(save).FirstOrDefault()
+            ?? Library.Levels.First(l => l.IsSandbox);
+    }
+}

@@ -1,0 +1,250 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using ByteGPU.Sim;
+
+namespace ByteGPU.UI;
+
+/// <summary>
+/// The lesson list (tutorial) or the contract board, as cards. Contracts show the client,
+/// what the job pays, and why it is still locked.
+/// </summary>
+public sealed class CareerScreen : UserControl
+{
+    public enum Mode { Tutorial, Contracts }
+
+    readonly SaveGame save;
+    readonly TextBlock heading = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+    readonly TextBlock intro = new() { TextWrapping = TextWrapping.Wrap, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 20 };
+    readonly TextBlock statusLabel = GameScreen.Meta("");
+    readonly TextBlock statusValue = GameScreen.Mono("");
+    readonly Icon statusIcon = new() { Size = 13, Foreground = Tokens.Accent, Margin = new Thickness(0, 0, 8, 0) };
+    readonly StackPanel body = new() { Spacing = 22 };
+
+    public event Action<Level>? LevelChosen;
+    public event Action? BackChosen;
+
+    public CareerScreen(SaveGame save)
+    {
+        this.save = save;
+        Background = Tokens.BgBase;
+        heading.Classes.Add("title");
+        intro.Classes.Add("subtitle");
+
+        var back = GameScreen.IconButton("chevron-left", "Back", "ghost");
+        back.Click += (_, _) =>
+        {
+            Sound.Play(Sfx.UiBack);
+            BackChosen?.Invoke();
+        };
+
+        var status = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { statusIcon, GameScreen.WithMargin(statusLabel, new Thickness(0, 0, 8, 0)), statusValue },
+        };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 0, 0, 10) };
+        header.Children.Add(back);
+        Grid.SetColumn(heading, 1);
+        header.Children.Add(heading);
+        Grid.SetColumn(status, 2);
+        header.Children.Add(status);
+
+        Content = new ScrollViewer
+        {
+            Content = new StackPanel
+            {
+                Margin = new Thickness(56, 32, 56, 40),
+                MaxWidth = 1120,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Spacing = 18,
+                Children = { header, intro, body },
+            },
+        };
+    }
+
+    public void Show(Mode mode)
+    {
+        body.Children.Clear();
+        Button? focus = null, fallback = null;
+
+        if (mode == Mode.Tutorial)
+        {
+            var lessons = Career.Lessons.ToList();
+            int done = lessons.Count(l => save.Completed.Contains(l.Id));
+            heading.Text = "Tutorial";
+            intro.Text = "Learn the trade by building the basic chips yourself. Each lesson adds its chip to your parts. Finish all of them and clients start sending you contracts.";
+            statusIcon.Kind = "layers";
+            statusLabel.Text = "Lessons";
+            statusValue.Text = $"{done}/{lessons.Count}";
+            var cards = Section(null);
+            for (int i = 0; i < lessons.Count; i++)
+            {
+                var card = LessonCard(lessons[i], i);
+                if (card.IsEnabled) fallback ??= card;
+                if (card.IsEnabled && !save.Completed.Contains(lessons[i].Id)) focus ??= card;
+                cards.Children.Add(card);
+            }
+        }
+        else
+        {
+            int credits = Career.Credits(save);
+            heading.Text = "Contract board";
+            intro.Text = "Clients post jobs here and new offers turn up as you deliver. Read the brief, wire up what they need and keep the parts within budget: you're paid the fee minus what the parts cost. Higher ranks bring bigger clients.";
+            statusIcon.Kind = "briefcase";
+            statusLabel.Text = Career.RankFor(credits).Title;
+            statusValue.Text = $"{credits} cr";
+
+            void Add(WrapPanel panel, Level c)
+            {
+                var card = ContractCard(c);
+                if (card.IsEnabled) fallback ??= card;
+                if (card.IsEnabled && !save.Completed.Contains(c.Id)) focus ??= card;
+                panel.Children.Add(card);
+            }
+
+            if (Career.FeaturedStory(save.Completed) is { } story) Add(Section("Featured"), story);
+
+            var offers = Career.Offers(save).ToList();
+            var offerPanel = Section("Offers");
+            foreach (var c in offers) Add(offerPanel, c);
+            if (offers.Count == 0)
+            {
+                var none = new TextBlock { Text = "No new offers right now. Deliver more jobs or rank up and clients will get in touch.", TextWrapping = TextWrapping.Wrap };
+                none.Classes.Add("muted");
+                offerPanel.Children.Add(none);
+            }
+
+            var delivered = Career.Contracts.Where(c => save.Completed.Contains(c.Id)).ToList();
+            if (delivered.Count > 0)
+            {
+                var panel = Section("Delivered");
+                foreach (var c in delivered) Add(panel, c);
+            }
+        }
+        Dispatcher.UIThread.Post(() => (focus ?? fallback)?.Focus(), DispatcherPriority.Background);
+    }
+
+    /// <summary>Adds a titled group of cards to the page.</summary>
+    WrapPanel Section(string? title)
+    {
+        var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, title is null ? 0 : 10, 0, 0) };
+        var group = new StackPanel();
+        if (title is not null) group.Children.Add(GameScreen.SectionHeader(title, new Thickness(0)));
+        group.Children.Add(wrap);
+        body.Children.Add(group);
+        return wrap;
+    }
+
+    Button LessonCard(Level level, int index)
+    {
+        bool unlocked = Career.IsUnlocked(level, save);
+        bool done = save.Completed.Contains(level.Id);
+
+        var top = GameScreen.Row(
+            new TextBlock { Text = $"Lesson {index + 1:00}", FontFamily = Tokens.Mono, FontSize = 11, Foreground = Tokens.TextMuted },
+            StatusIcon(done, unlocked));
+        var name = CardTitle(level.Title, unlocked);
+        Control bottom = level.Unlocks is { } u
+            ? new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Children = { new SymbolGlyph(u) { Width = 22, Height = 16, VerticalAlignment = VerticalAlignment.Center }, GameScreen.Meta($"Builds {u}") },
+            }
+            : new Panel();
+        return MakeCard(level, unlocked, top, name, bottom, 196);
+    }
+
+    Button ContractCard(Level level)
+    {
+        bool unlocked = Career.IsUnlocked(level, save);
+        bool done = save.Completed.Contains(level.Id);
+
+        var client = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children = { Monogram(level.Client!), new TextBlock { Text = level.Client, FontSize = 12, Foreground = Tokens.TextSecondary, VerticalAlignment = VerticalAlignment.Center } },
+        };
+        var top = GameScreen.Row(client, StatusIcon(done, unlocked));
+        var name = CardTitle(level.Title, unlocked);
+
+        var pay = GameScreen.Mono(done && save.Earnings.TryGetValue(level.Id, out var profit) ? $"{profit} cr profit" : $"{level.Payout} cr");
+        pay.FontSize = 13;
+        pay.Foreground = done ? Tokens.TextMuted : unlocked ? Tokens.Accent : Tokens.TextFaint;
+        string note = done ? "Improve it" : unlocked ? $"budget {level.Budget}" : ShortLock(level);
+        var bottom = GameScreen.Row(pay, GameScreen.Meta(note));
+        return MakeCard(level, unlocked, top, name, bottom, 262);
+    }
+
+    string ShortLock(Level level)
+    {
+        if (Career.Credits(save) < level.MinCredits) return Career.RankFor(level.MinCredits).Title;
+        return level.Requires.Length > 0 ? "Needs earlier jobs" : "Locked";
+    }
+
+    static Control StatusIcon(bool done, bool unlocked) => done
+        ? new Icon { Kind = "check", Size = 14, Foreground = Tokens.Accent }
+        : !unlocked ? new Icon { Kind = "lock", Size = 13, Foreground = Tokens.TextFaint } : new Panel();
+
+    static TextBlock CardTitle(string title, bool unlocked)
+    {
+        var name = new TextBlock
+        {
+            Text = title, FontFamily = Tokens.Display, FontSize = 18, FontWeight = FontWeight.SemiBold,
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0),
+        };
+        if (unlocked) GameScreen.Follow(name, typeof(ContentPresenter));
+        else name.Foreground = Tokens.TextFaint;
+        return name;
+    }
+
+    /// <summary>Client initials in a chamfer-cut tile, tinted per client.</summary>
+    public static Control Monogram(string client, double size = 22)
+    {
+        string initials = string.Concat(client.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0]));
+        IBrush[] tints = [Tokens.Accent, Tokens.AccentBlue, Tokens.Warning, Tokens.Pulse];
+        var tint = tints[Math.Abs(client.Sum(ch => ch)) % tints.Length];
+        return new CyberPanel
+        {
+            Cut = size / 4, Width = size, Height = size,
+            Background = Tokens.BgInput, BorderBrush = tint,
+            Child = new TextBlock
+            {
+                Text = initials, FontFamily = Tokens.Display, FontWeight = FontWeight.Bold, FontSize = size * 0.48,
+                Foreground = tint, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+    }
+
+    Button MakeCard(Level level, bool unlocked, Control top, Control name, Control bottom, double width)
+    {
+        bottom.VerticalAlignment = VerticalAlignment.Bottom;
+        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
+        layout.Children.Add(top);
+        Grid.SetRow(name, 1);
+        layout.Children.Add(name);
+        Grid.SetRow(bottom, 2);
+        layout.Children.Add(bottom);
+
+        var b = new Button { Content = layout, IsEnabled = unlocked, Width = width, Height = 124 };
+        b.Classes.Add("card");
+        if (!unlocked)
+        {
+            ToolTip.SetTip(b, Career.LockReason(level, save));
+            ToolTip.SetShowOnDisabled(b, true);
+        }
+        b.GotFocus += (_, _) => Sound.Play(Sfx.UiMove, 30);
+        b.Click += (_, _) =>
+        {
+            Sound.Play(Sfx.UiSelect);
+            LevelChosen?.Invoke(level);
+        };
+        return b;
+    }
+}

@@ -1,0 +1,968 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Data;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using ByteGPU.Sim;
+
+namespace ByteGPU.UI;
+
+/// <summary>Result of a passed level, for the level-complete screen.</summary>
+/// <param name="PreviousProfit">Best profit before this delivery, if the contract was delivered before.</param>
+public sealed record LevelPassed(Level Level, int Parts, bool FirstClear, int CreditsBefore, int CreditsAfter,
+    int Cost = 0, int Profit = 0, int? PreviousProfit = null);
+
+/// <summary>
+/// The play screen in the ByteOracle layout: sidebar (wordmark, levels, campaign card), centre (breadcrumb bar,
+/// parts strip, board) and an inspector (brief, results, frame, truth table).
+/// </summary>
+public sealed class GameScreen : UserControl
+{
+    readonly SaveGame save;
+    readonly CircuitCanvas canvas = new();
+    Level current = Library.Levels[0];
+
+    // Sidebar
+    readonly StackPanel sections = new();
+    readonly List<ListBox> navLists = [];
+    readonly TextBlock solvedMeta = Meta("");
+    readonly TextBlock rankTitle = new() { FontFamily = Tokens.Display, FontWeight = FontWeight.SemiBold, FontSize = 16 };
+    readonly TextBlock creditsText = Mono("");
+    readonly TextBlock nextRankText = Meta("");
+    readonly ProgressBar campaignBar = new() { Minimum = 0, Maximum = 1 };
+    bool syncingNav;
+
+    // Header + parts
+    readonly TextBlock crumbSection = new() { FontFamily = Tokens.Display, FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Tokens.TextMuted };
+    readonly TextBlock crumbLevel = new() { FontFamily = Tokens.Display, FontSize = 16, FontWeight = FontWeight.SemiBold };
+    readonly TextBlock readParts = Mono("");
+    readonly TextBlock readCost = Mono("");
+    Control costReadout = new Panel();
+    readonly TextBlock readPass = Mono("");
+    readonly TextBlock readBest = Mono("");
+    readonly WrapPanel parts = new() { Orientation = Orientation.Horizontal };
+    readonly Button muteButton = new() { Width = 28, Height = 28, Padding = new Thickness(0), MinHeight = 0, Margin = new Thickness(14, 0, 0, 0) };
+    readonly Icon muteIcon = new() { Size = 14 };
+    readonly Button pauseButton = new() { Width = 28, Height = 28, Padding = new Thickness(0), MinHeight = 0, Margin = new Thickness(0, 0, 14, 0) };
+
+    public Level Current => current;
+    public bool IsRunning => running;
+    /// <summary>The player asked for the pause menu (header button).</summary>
+    public event Action? PauseRequested;
+    public event Action<LevelPassed>? Passed;
+
+    // Inspector
+    readonly TextBlock levelMeta = Meta("");
+    readonly TextBlock title = new() { TextWrapping = TextWrapping.Wrap };
+    readonly TextBlock desc = new() { TextWrapping = TextWrapping.Wrap, LineHeight = 20 };
+    ColumnDefinition inspectorColumn = new();
+    readonly TextBlock fromText = new() { TextWrapping = TextWrapping.Wrap };
+    readonly WrapPanel chips = new() { Orientation = Orientation.Horizontal };
+
+    // Coach: step-by-step guidance on the board for the first lessons.
+    readonly CyberPanel coachCard = new() { Cut = 10, Width = 330, IsVisible = false };
+    readonly TextBlock coachStep = Mono("");
+    readonly TextBlock coachText = new() { TextWrapping = TextWrapping.Wrap, LineHeight = 20, FontSize = 14 };
+    readonly StackPanel coachDots = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+    CoachStep[]? coach;
+    int coachIndex, userToggles;
+    bool testsStarted;
+    readonly Button runButton = IconButton("play", "Run tests", "primary");
+    readonly Button clearButton = IconButton("trash-2", "Clear board", "danger");
+    /// <summary>Cycles test playback speed; also works mid-run (Skip jumps to the result).</summary>
+    readonly Button speedButton = new() { Padding = new Thickness(10, 0), MinWidth = 52 };
+    readonly TextBlock speedText = new() { FontFamily = Tokens.Mono, FontSize = 12, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+    readonly CyberPanel resultPanel = new() { Cut = 10 };
+    readonly TextBlock resultTitle = new() { TextWrapping = TextWrapping.Wrap };
+    readonly TextBlock resultBody = new() { TextWrapping = TextWrapping.Wrap, LineHeight = 19 };
+    readonly TextBlock resultDetail = new() { TextWrapping = TextWrapping.Wrap, LineHeight = 17 };
+    readonly Button nextButton = new() { Content = "Next lesson", HorizontalAlignment = HorizontalAlignment.Left };
+    readonly CyberPanel screenPanel = new() { Cut = 10 };
+    readonly TextBlock screenMeta = Meta("");
+    readonly ScreenView screen = new();
+    readonly CyberPanel tablePanel = new() { Cut = 10 };
+    readonly TextBlock tableMeta = Meta("");
+    readonly TruthTable table = new();
+
+    // Test results stay hidden until a run reveals them, row by row.
+    int revealed;
+    bool running;
+    int runId;
+
+    public GameScreen(SaveGame save)
+    {
+        this.save = save;
+        Background = Tokens.BgBase;
+
+        title.Classes.Add("title");
+        desc.Classes.Add("subtitle");
+        resultTitle.Classes.Add("heading");
+        resultBody.Classes.Add("subtitle");
+        resultDetail.Classes.Add("mono");
+        fromText.Classes.Add("muted");
+        fromText.Classes.Add("small");
+        nextButton.Classes.Add("primary");
+        campaignBar.Classes.Add("scan");
+
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("240,*,360") };
+        inspectorColumn = grid.ColumnDefinitions[2];
+        grid.Children.Add(BuildSidebar());
+        var center = BuildCenter();
+        Grid.SetColumn(center, 1);
+        grid.Children.Add(center);
+        var inspector = BuildInspector();
+        Grid.SetColumn(inspector, 2);
+        grid.Children.Add(inspector);
+        Content = grid;
+
+        canvas.CircuitChanged += () =>
+        {
+            save.Save();
+            resultPanel.IsVisible = false; // results describe the old circuit
+            RefreshLive();
+        };
+        canvas.LayoutChanged += save.Save;
+
+        pauseButton.Classes.Add("icon");
+        pauseButton.Classes.Add("ghost");
+        pauseButton.Content = new Icon { Kind = "pause", Size = 14, Foreground = Tokens.TextSecondary };
+        ToolTip.SetTip(pauseButton, "Menu (Esc)");
+        pauseButton.Click += (_, _) => PauseRequested?.Invoke();
+
+        muteButton.Classes.Add("icon");
+        muteButton.Classes.Add("ghost");
+        muteButton.Content = muteIcon;
+        muteButton.IsVisible = Sound.Available;
+        UpdateMuteButton();
+        muteButton.Click += (_, _) =>
+        {
+            save.Settings.SoundOn = !save.Settings.SoundOn;
+            Sound.Muted = !save.Settings.SoundOn;
+            save.Save();
+            UpdateMuteButton();
+        };
+        canvas.InputsChanged += UpdateLiveMarkers;
+        canvas.InputsChanged += () =>
+        {
+            if (!running) userToggles++;
+            AdvanceCoach();
+        };
+        canvas.PlacingChanged += AdvanceCoach;
+        canvas.CircuitChanged += AdvanceCoach;
+        runButton.Click += (_, _) => RunTests();
+        clearButton.Click += (_, _) => Restart();
+        nextButton.Click += (_, _) => NextLevel();
+        LoadLevel(Library.Levels[0]);
+    }
+
+    /// <summary>Open a level (from the menus).</summary>
+    public void Open(Level level)
+    {
+        LoadLevel(level);
+        canvas.Focus();
+    }
+
+    /// <summary>Clear the board back to the level's empty layout.</summary>
+    public void Restart()
+    {
+        CancelRun();
+        save.Circuits[current.Id] = Library.NewCircuit(current);
+        Sound.Play(Sfx.Remove);
+        canvas.Load(current, save.Circuits[current.Id]);
+        save.Save();
+        resultPanel.IsVisible = false;
+        RefreshLive();
+    }
+
+    /// <summary>The lesson after the current one, if any.</summary>
+    public Level? NextLesson()
+    {
+        var lessons = Career.Lessons.ToList();
+        int i = lessons.IndexOf(current);
+        return i >= 0 && i + 1 < lessons.Count ? lessons[i + 1] : null;
+    }
+
+    public void NextLevel()
+    {
+        if (NextLesson() is { } next) LoadLevel(next);
+    }
+
+    /// <summary>Re-reads settings that affect this screen (after the settings panel changes them).</summary>
+    public void SyncSettings()
+    {
+        UpdateMuteButton();
+        UpdateSpeedButton();
+        canvas.InvalidateVisual();
+    }
+
+    public void FocusBoard() => canvas.Focus();
+
+    static Border Chip(string text)
+    {
+        var b = new Border { Child = new TextBlock { Text = text }, Margin = new Thickness(0, 0, 6, 0) };
+        b.Classes.Add("chip");
+        return b;
+    }
+
+    /// <summary>Ticks off every coach step the board already satisfies and shows the next one.</summary>
+    void AdvanceCoach() => AdvanceCoach(silent: false);
+
+    void AdvanceCoach(bool silent)
+    {
+        if (coach is null)
+        {
+            coachCard.IsVisible = false;
+            return;
+        }
+        var state = new CoachState(canvas.Circuit, canvas.PlacingType, userToggles, testsStarted);
+        int before = coachIndex;
+        while (coachIndex < coach.Length && coach[coachIndex].Done(state)) coachIndex++;
+        if (coachIndex > before && !silent) Sound.Play(Sfx.UiSelect, 120);
+
+        coachCard.IsVisible = coachIndex < coach.Length;
+        if (!coachCard.IsVisible) return;
+        coachStep.Text = $"{coachIndex + 1}/{coach.Length}";
+        coachText.Text = coach[coachIndex].Text;
+        coachDots.Children.Clear();
+        for (int i = 0; i < coach.Length; i++)
+            coachDots.Children.Add(new Border { Width = 14, Height = 3, Background = i <= coachIndex ? Tokens.Accent : Tokens.BorderStrong });
+    }
+
+    void UpdateSpeedButton()
+    {
+        (string label, string name) = save.Settings.RunSpeed switch
+        {
+            1 => ("3×", "Fast"),
+            2 => ("Skip", "Skip playback"),
+            _ => ("1×", "Normal"),
+        };
+        speedText.Text = label;
+        speedText.Foreground = save.Settings.RunSpeed == 0 ? Tokens.TextSecondary : Tokens.Accent;
+        speedButton.Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Children = { new Icon { Kind = "timer", Size = 13, Foreground = Tokens.TextMuted }, speedText },
+        };
+        ToolTip.SetTip(speedButton, $"Test playback: {name}. Click to change, even during a run.");
+    }
+
+    void UpdateMuteButton()
+    {
+        muteIcon.Kind = Sound.Muted ? "volume-x" : "volume-2";
+        muteIcon.Foreground = Sound.Muted ? Tokens.TextMuted : Tokens.TextSecondary;
+        ToolTip.SetTip(muteButton, Sound.Muted ? "Turn sound on" : "Mute sound");
+    }
+
+    // ---------- building blocks ----------
+
+    internal static TextBlock Meta(string text)
+    {
+        var t = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
+        t.Classes.Add("meta");
+        return t;
+    }
+
+    internal static TextBlock Mono(string text)
+    {
+        var t = new TextBlock { Text = text, FontSize = 11, Foreground = Tokens.TextSecondary, VerticalAlignment = VerticalAlignment.Center };
+        t.Classes.Add("mono");
+        return t;
+    }
+
+    internal static Button IconButton(string icon, string label, string cls)
+    {
+        var b = new Button
+        {
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Children =
+                {
+                    Follow(new Icon { Kind = icon, Size = 14 }, typeof(ContentPresenter)),
+                    Follow(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, typeof(ContentPresenter)),
+                },
+            },
+        };
+        b.Classes.Add(cls);
+        return b;
+    }
+
+    /// <summary>Makes a text element follow its host's foreground (hover/selected states), as ByteOracle does with $parent bindings.</summary>
+    internal static T Follow<T>(T tb, Type host) where T : TextBlock
+    {
+        tb[!TextBlock.ForegroundProperty] = new Binding("Foreground")
+        {
+            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = host },
+        };
+        return tb;
+    }
+
+    internal static Control SectionHeader(string text, Thickness margin)
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = margin };
+        g.Children.Add(new TextBlock
+        {
+            Text = text, FontFamily = Tokens.Display, FontSize = 12.5, FontWeight = FontWeight.SemiBold,
+            Foreground = Tokens.TextMuted, LetterSpacing = 0.6,
+        });
+        var line = new Border { Margin = new Thickness(10, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        line.Classes.Add("hairline");
+        Grid.SetColumn(line, 1);
+        g.Children.Add(line);
+        return g;
+    }
+
+    static Control PanelHeader(string text, TextBlock meta)
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var h = new TextBlock { Text = text };
+        h.Classes.Add("heading");
+        g.Children.Add(h);
+        Grid.SetColumn(meta, 1);
+        g.Children.Add(meta);
+        var b = new Border { Child = g };
+        b.Classes.Add("panelHeader");
+        return b;
+    }
+
+    static Control Readout(string icon, string label, TextBlock value) => new StackPanel
+    {
+        Orientation = Orientation.Horizontal,
+        VerticalAlignment = VerticalAlignment.Center,
+        Children =
+        {
+            new Icon { Kind = icon, Size = 12, Foreground = Tokens.TextMuted, Margin = new Thickness(0, 0, 6, 0) },
+            WithMargin(Meta(label), new Thickness(0, 0, 6, 0)),
+            value,
+        },
+    };
+
+    static Control VSep()
+    {
+        var b = new Border { Width = 1, Height = 12, Margin = new Thickness(14, 0), Background = Tokens.BorderStrong, VerticalAlignment = VerticalAlignment.Center };
+        return b;
+    }
+
+    internal static T WithMargin<T>(T c, Thickness m) where T : Control
+    {
+        c.Margin = m;
+        return c;
+    }
+
+    Control BuildSidebar()
+    {
+        var wordmark = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(20, 0),
+            Children =
+            {
+                new LogoMark { Effect = (IEffect?)Application.Current!.FindResource("GlowAccent") },
+                new StackPanel
+                {
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Children =
+                    {
+                        new TextBlock { Text = "BYTEGPU", FontFamily = Tokens.Display, FontWeight = FontWeight.Bold, FontSize = 17, LetterSpacing = 3.4 },
+                        WithMargin(solvedMeta, default),
+                    },
+                },
+            },
+        };
+        solvedMeta.FontSize = 9.5;
+
+        var campaign = new CyberPanel
+        {
+            Cut = 8,
+            Margin = new Thickness(14, 0, 14, 14),
+            Child = new StackPanel
+            {
+                Margin = new Thickness(12, 10, 12, 12),
+                Spacing = 8,
+                Children =
+                {
+                    Row(rankTitle, creditsText),
+                    campaignBar,
+                    nextRankText,
+                },
+            },
+        };
+
+        var layout = new Grid { RowDefinitions = new RowDefinitions("64,*,Auto") };
+        layout.Children.Add(wordmark);
+        var scroll = new ScrollViewer { Content = sections, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        Grid.SetRow(scroll, 1);
+        layout.Children.Add(scroll);
+        Grid.SetRow(campaign, 2);
+        layout.Children.Add(campaign);
+
+        return new Border
+        {
+            Background = Tokens.BgSidebar,
+            BorderBrush = Tokens.BorderDefault,
+            BorderThickness = new Thickness(0, 0, 1, 0),
+            Child = layout,
+        };
+    }
+
+    internal static Grid Row(Control left, Control right)
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        g.Children.Add(left);
+        Grid.SetColumn(right, 1);
+        g.Children.Add(right);
+        return g;
+    }
+
+    Control BuildCenter()
+    {
+        // A grid (not a stack) so a long level title gets an ellipsis instead of running into the readouts.
+        var slash = new TextBlock { Text = "/", FontFamily = Tokens.Display, FontSize = 16, Foreground = Tokens.TextFaint, Margin = new Thickness(10, 0), VerticalAlignment = VerticalAlignment.Center };
+        crumbLevel.TextTrimming = TextTrimming.CharacterEllipsis;
+        crumbLevel.VerticalAlignment = VerticalAlignment.Center;
+        crumbSection.VerticalAlignment = VerticalAlignment.Center;
+        var crumbs = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,*"), Margin = new Thickness(0, 0, 16, 0), ClipToBounds = true };
+        crumbs.Children.Add(pauseButton);
+        Grid.SetColumn(crumbSection, 1);
+        crumbs.Children.Add(crumbSection);
+        Grid.SetColumn(slash, 2);
+        crumbs.Children.Add(slash);
+        Grid.SetColumn(crumbLevel, 3);
+        crumbs.Children.Add(crumbLevel);
+        var readouts = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                Readout("boxes", "Parts", readParts),
+                (costReadout = new StackPanel { Orientation = Orientation.Horizontal, Children = { VSep(), Readout("banknote", "Cost", readCost) } }),
+                VSep(),
+                Readout("activity", "Passing", readPass),
+                VSep(),
+                Readout("history", "Best", readBest),
+                muteButton,
+            },
+        };
+        var header = new Border
+        {
+            BorderBrush = Tokens.BorderSubtle,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(24, 0),
+            Child = Row(crumbs, readouts),
+        };
+
+        var strip = new Border
+        {
+            BorderBrush = Tokens.BorderSubtle,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(20, 10, 20, 6),
+            Background = Tokens.BgSidebar,
+            Child = parts,
+        };
+
+        var g = new Grid { RowDefinitions = new RowDefinitions("56,Auto,*") };
+        g.Children.Add(header);
+        Grid.SetRow(strip, 1);
+        g.Children.Add(strip);
+        coachCard.HorizontalAlignment = HorizontalAlignment.Left;
+        coachCard.VerticalAlignment = VerticalAlignment.Top;
+        coachCard.Margin = new Thickness(16);
+        coachCard.Classes.Add("key");
+        coachCard.Child = new StackPanel
+        {
+            Margin = new Thickness(16, 12, 16, 14),
+            Spacing = 8,
+            Children =
+            {
+                Row(new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    Children =
+                    {
+                        new Icon { Kind = "info", Size = 14, Foreground = Tokens.Accent },
+                        new TextBlock { Text = "Coach", FontFamily = Tokens.Display, FontWeight = FontWeight.SemiBold, FontSize = 15, VerticalAlignment = VerticalAlignment.Center },
+                    },
+                }, coachStep),
+                coachText,
+                coachDots,
+            },
+        };
+        var board = new Panel { Children = { canvas, coachCard } };
+        Grid.SetRow(board, 2);
+        g.Children.Add(board);
+        return g;
+    }
+
+    Control BuildInspector()
+    {
+        resultPanel.Classes.Add("key");
+        resultPanel.IsVisible = false;
+        resultPanel.Child = new StackPanel
+        {
+            Margin = new Thickness(16, 14, 16, 16),
+            Spacing = 8,
+            Children = { resultTitle, resultBody, resultDetail, WithMargin(nextButton, new Thickness(0, 6, 0, 0)) },
+        };
+
+        screenPanel.Child = new StackPanel
+        {
+            Children = { PanelHeader("Frame", screenMeta), WithMargin(screen, new Thickness(16, 12, 16, 16)) },
+        };
+        tablePanel.Child = new StackPanel
+        {
+            Children = { PanelHeader("Truth table", tableMeta), WithMargin(table, new Thickness(6, 10, 10, 10)) },
+        };
+
+        speedButton.Classes.Add("ghost");
+        speedButton.Click += (_, _) =>
+        {
+            save.Settings.RunSpeed = (save.Settings.RunSpeed + 1) % 3;
+            save.Save();
+            Sound.Play(Sfx.UiMove);
+            UpdateSpeedButton();
+        };
+        UpdateSpeedButton();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { runButton, speedButton, clearButton } };
+
+        return new Border
+        {
+            Background = Tokens.BgSidebar,
+            BorderBrush = Tokens.BorderDefault,
+            BorderThickness = new Thickness(1, 0, 0, 0),
+            Child = new ScrollViewer
+            {
+                Content = new StackPanel
+                {
+                    Margin = new Thickness(20, 18, 20, 20),
+                    Spacing = 14,
+                    Children =
+                    {
+                        new StackPanel { Spacing = 2, Children = { levelMeta, title } },
+                        fromText,
+                        desc,
+                        chips,
+                        buttons,
+                        resultPanel,
+                        screenPanel,
+                        tablePanel,
+                    },
+                },
+            },
+        };
+    }
+
+    // ---------- state ----------
+
+    void LoadLevel(Level level)
+    {
+        CancelRun();
+        current = level;
+        if (!save.Circuits.TryGetValue(level.Id, out var circuit) || !Library.IsValid(circuit, level))
+            save.Circuits[level.Id] = circuit = Library.NewCircuit(level);
+
+        // Drop parts that are not available here (e.g. after a save from an older version).
+        var available = Library.Available(level, save.Completed);
+        foreach (var n in circuit.Nodes.Where(n => !n.IsIO && !available.Contains(n.Type)).ToList())
+            circuit.Remove(n);
+
+        canvas.Load(level, circuit);
+
+        var lessons = Career.Lessons.ToList();
+        levelMeta.Text = level.Kind switch
+        {
+            LevelKind.Lesson => $"Lesson {lessons.IndexOf(level) + 1} of {lessons.Count}",
+            LevelKind.Contract => $"Contract for {level.Client}",
+            _ => "Free build",
+        };
+        title.Text = level.Title;
+        fromText.IsVisible = level.Contact is not null;
+        fromText.Text = $"From {level.Contact}";
+        desc.Text = level.Description;
+        chips.Children.Clear();
+        if (level.Kind == LevelKind.Contract)
+        {
+            chips.Children.Add(Chip($"Pays {level.Payout} cr"));
+            chips.Children.Add(Chip($"Parts budget {level.Budget} cr"));
+            if (save.Earnings.TryGetValue(level.Id, out var earned)) chips.Children.Add(Chip($"Best profit {earned} cr"));
+        }
+        if (level.Unlocks is not null) chips.Children.Add(Chip($"Unlocks {level.Unlocks}"));
+        chips.IsVisible = chips.Children.Count > 0;
+
+        // Widen the inspector so wide truth tables (long pin names) fit.
+        double tableWidth = level.Screen || level.IsSandbox ? 0 : TruthTable.NaturalWidth(level.Inputs, level.Outputs) + 58;
+        inspectorColumn.Width = new GridLength(Math.Clamp(tableWidth, 360, 540));
+
+        coach = save.Completed.Contains(level.Id) ? null : Coaching.For(level.Id);
+        coachIndex = 0;
+        userToggles = 0;
+        testsStarted = false;
+        AdvanceCoach(silent: true);
+        crumbSection.Text = level.Section;
+        crumbLevel.Text = level.Title;
+        resultPanel.IsVisible = false;
+        runButton.IsVisible = !level.IsSandbox;
+        screenPanel.IsVisible = level.Screen;
+        tablePanel.IsVisible = !level.Screen && !level.IsSandbox;
+
+        BuildNav();
+        BuildParts(available);
+        RefreshLive();
+    }
+
+    void BuildNav()
+    {
+        syncingNav = true;
+        var lessonList = Career.Lessons.ToList();
+
+        // Sections: the tutorial, what's on offer right now, what you've delivered, and the sandbox.
+        var groups = new List<(string Title, List<Level> Items)> { ("Tutorial", lessonList) };
+        if (Career.TutorialDone(save.Completed))
+        {
+            var offers = new List<Level>();
+            if (Career.FeaturedStory(save.Completed) is { } story) offers.Add(story);
+            offers.AddRange(Career.Offers(save));
+            if (current.Kind == LevelKind.Contract && !save.Completed.Contains(current.Id) && !offers.Contains(current)) offers.Add(current);
+            groups.Add(("Contracts", offers));
+            var delivered = Career.Contracts.Where(c => save.Completed.Contains(c.Id)).ToList();
+            if (delivered.Count > 0) groups.Add(("Delivered", delivered));
+        }
+        groups.Add(("Free build", Library.Levels.Where(l => l.IsSandbox).ToList()));
+
+        sections.Children.Clear();
+        navLists.Clear();
+        foreach (var (groupTitle, levels) in groups)
+        {
+            var list = new ListBox();
+            list.Classes.Add("nav");
+            list.SelectionChanged += (_, _) =>
+            {
+                if (!syncingNav && list.SelectedItem is ListBoxItem { Tag: Level l } && l != current) LoadLevel(l);
+            };
+            navLists.Add(list);
+            sections.Children.Add(new StackPanel
+            {
+                Margin = new Thickness(0, 4, 0, 14),
+                Children = { SectionHeader(groupTitle, new Thickness(20, 0, 14, 4)), list },
+            });
+
+            var items = new List<ListBoxItem>();
+            ListBoxItem? selected = null;
+            foreach (var level in levels)
+            {
+                bool unlocked = Career.IsUnlocked(level, save);
+                bool done = save.Completed.Contains(level.Id);
+
+                Control status = done
+                    ? new Icon { Kind = "check", Size = 14, Foreground = Tokens.Accent }
+                    : !unlocked
+                        ? new Icon { Kind = "lock", Size = 13, Foreground = Tokens.TextFaint }
+                        : level.Kind switch
+                        {
+                            LevelKind.Sandbox => new Icon { Kind = "layers", Size = 14, Foreground = Tokens.TextMuted },
+                            LevelKind.Contract => new Icon { Kind = level.Story ? "star" : "briefcase", Size = 13, Foreground = level.Story ? Tokens.Pulse : Tokens.TextMuted },
+                            _ => new TextBlock { Text = $"{lessonList.IndexOf(level) + 1:00}", FontFamily = Tokens.Mono, FontSize = 11, Foreground = Tokens.TextMuted, VerticalAlignment = VerticalAlignment.Center },
+                        };
+                status.Width = 18;
+                status.Margin = new Thickness(16, 0, 10, 0);
+
+                var marker = new Border { Background = Tokens.Accent, Effect = (IEffect?)Application.Current!.FindResource("GlowAccent") };
+                marker.Classes.Add("marker");
+                var name = new TextBlock
+                {
+                    Text = level.Title,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    FontFamily = Tokens.Display,
+                    FontSize = 15.5,
+                    FontWeight = FontWeight.SemiBold,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                };
+                if (unlocked) Follow(name, typeof(ListBoxItem));
+                else name.Foreground = Tokens.TextFaint;
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("2,Auto,*"), Height = 34 };
+                row.Children.Add(marker);
+                Grid.SetColumn(status, 1);
+                row.Children.Add(status);
+                Grid.SetColumn(name, 2);
+                row.Children.Add(name);
+
+                var item = new ListBoxItem { Content = row, Tag = level, IsEnabled = unlocked };
+                if (!unlocked)
+                {
+                    ToolTip.SetTip(item, Career.LockReason(level, save));
+                    ToolTip.SetShowOnDisabled(item, true);
+                }
+                if (level == current) selected = item;
+                items.Add(item);
+            }
+            list.ItemsSource = items;
+            list.SelectedItem = selected;
+        }
+        syncingNav = false;
+
+        int credits = Career.Credits(save);
+        var rank = Career.RankFor(credits);
+        var next = Career.NextRank(credits);
+        rankTitle.Text = rank.Title;
+        creditsText.Text = $"{credits} cr";
+        solvedMeta.Text = $"{rank.Title}, {credits} cr";
+        campaignBar.Value = next is null ? 1 : (double)(credits - rank.Credits) / (next.Credits - rank.Credits);
+        nextRankText.Text = next is null ? "Top rank reached" : $"{next.Title} at {next.Credits} cr";
+        if (!Career.TutorialDone(save.Completed))
+        {
+            int done = Career.Lessons.Count(l => save.Completed.Contains(l.Id));
+            nextRankText.Text = $"Tutorial {done}/{Career.Lessons.Count()} lessons";
+            campaignBar.Value = (double)done / Career.Lessons.Count();
+        }
+    }
+
+    void BuildParts(List<string> available)
+    {
+        parts.Children.Clear();
+        foreach (var name in available)
+        {
+            var spec = Library.Chips[name];
+            var swatch = new SymbolGlyph(name) { VerticalAlignment = VerticalAlignment.Center };
+            var b = new Button
+            {
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    Children =
+                    {
+                        swatch,
+                        Follow(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center }, typeof(ContentPresenter)),
+                        new TextBlock
+                        {
+                            Text = $"{spec.Cost} cr", FontFamily = Tokens.Mono, FontSize = 10.5, Foreground = Tokens.TextMuted,
+                            VerticalAlignment = VerticalAlignment.Center, IsVisible = current.Kind == LevelKind.Contract,
+                        },
+                    },
+                },
+                Margin = new Thickness(0, 0, 8, 4),
+            };
+            ToolTip.SetTip(b, $"{string.Join(", ", spec.Inputs)} in, {string.Join(", ", spec.Outputs)} out"
+                + (current.Kind == LevelKind.Contract ? $". Costs {spec.Cost} cr per part." : ""));
+            b.Click += (_, _) =>
+            {
+                canvas.PlacingType = name;
+                canvas.Focus();
+            };
+            parts.Children.Add(b);
+        }
+    }
+
+    record TestRun(bool[][] Inputs, bool[][] Expected, bool[][] Got, bool Cycle)
+    {
+        public int Passing => Enumerable.Range(0, Inputs.Length).Count(Pass);
+        public bool Pass(int row) => Expected[row].AsSpan().SequenceEqual(Got[row]);
+        public bool AllPass => !Cycle && Passing == Inputs.Length;
+    }
+
+    TestRun Evaluate()
+    {
+        int n = current.Inputs.Length, rows = 1 << n;
+        var ev = new Evaluator(canvas.Circuit, current);
+        var ins = new bool[rows][];
+        var exp = new bool[rows][];
+        var got = new bool[rows][];
+        for (int r = 0; r < rows; r++)
+        {
+            ins[r] = Evaluator.Row(r, n);
+            exp[r] = current.Spec!(ins[r]);
+            got[r] = ev.Run(ins[r]);
+        }
+        return new TestRun(ins, exp, got, ev.HasCycle);
+    }
+
+    /// <summary>After every edit: readouts update, and any shown test results are hidden again.</summary>
+    void RefreshLive()
+    {
+        readParts.Text = canvas.Circuit.PartCount.ToString();
+        costReadout.IsVisible = current.Kind == LevelKind.Contract;
+        if (current.Kind == LevelKind.Contract)
+        {
+            int cost = Career.Cost(canvas.Circuit);
+            readCost.Text = $"{cost}/{current.Budget} cr";
+            readCost.Foreground = cost > current.Budget ? Tokens.Danger : Tokens.TextSecondary;
+        }
+        readBest.Text = save.Best.TryGetValue(current.Id, out var best) ? best.ToString() : "none";
+
+        if (current.IsSandbox)
+        {
+            readPass.Text = "no tests";
+            canvas.ShowWanted = false;
+            return;
+        }
+        if (!running) revealed = 0;
+        ApplyReveal(Evaluate());
+    }
+
+    /// <summary>Shows results for the first <see cref="revealed"/> cases only.</summary>
+    void ApplyReveal(TestRun run)
+    {
+        int total = run.Inputs.Length;
+        int passed = Enumerable.Range(0, revealed).Count(run.Pass);
+        readPass.Text = revealed == 0 ? "not run" : run.Cycle && revealed == total ? "loop" : $"{passed}/{revealed}";
+        canvas.ShowWanted = revealed > 0;
+
+        if (current.Screen)
+        {
+            screen.Target = run.Expected;
+            screen.Got = run.Got;
+            screen.Reveal = revealed;
+            screenMeta.Text = revealed == 0 ? "run tests to render" : $"{passed}/{revealed} pixels";
+        }
+        else
+        {
+            table.Set(current.Inputs, current.Outputs, run.Inputs, run.Expected, run.Got);
+            table.Revealed = revealed;
+            tableMeta.Text = revealed == 0 ? "not run yet" : $"{passed}/{revealed} cases";
+        }
+        UpdateLiveMarkers();
+    }
+
+    void UpdateLiveMarkers()
+    {
+        table.LiveRow = canvas.LiveRow;
+        screen.LivePixel = current.Screen ? canvas.LiveRow : -1;
+        screen.InvalidateVisual();
+    }
+
+    void ShowResult(bool ok, string heading, string body, string detail = "")
+    {
+        resultPanel.IsVisible = true;
+        resultPanel.AccentBrush = ok ? Tokens.Accent : Tokens.Danger;
+        resultPanel.BorderBrush = ok ? Tokens.AccentDim : Tokens.Danger;
+        resultTitle.Text = heading;
+        resultTitle.Foreground = ok ? Tokens.Accent : Tokens.Danger;
+        resultBody.Text = body;
+        resultDetail.Text = detail;
+        resultDetail.IsVisible = detail.Length > 0;
+    }
+
+    /// <summary>Starts a test run (used by the --autorun developer flag).</summary>
+    public void StartTests() => RunTests();
+
+    void SetRunning(bool on)
+    {
+        running = on;
+        canvas.Locked = on;
+        runButton.IsEnabled = !on;
+        clearButton.IsEnabled = !on;
+    }
+
+    void CancelRun()
+    {
+        runId++;
+        SetRunning(false);
+        revealed = 0;
+    }
+
+    /// <summary>
+    /// Plays every test case through the board (inputs flip, signals flow) while results fill in
+    /// case by case; the verdict appears only when the run is complete.
+    /// </summary>
+    async void RunTests()
+    {
+        if (current.IsSandbox || running) return;
+        int id = ++runId;
+        var run = Evaluate();
+        var before = canvas.LiveInputs.ToArray();
+        int total = run.Inputs.Length;
+        // Re-read every case so the speed button can change pace (or skip) mid-run.
+        int Step() => save.Settings.RunSpeed switch
+        {
+            1 => Math.Clamp(800 / total, 12, 110),
+            2 => 0,
+            _ => Math.Clamp(2400 / total, 30, 320),
+        };
+
+        SetRunning(true);
+        testsStarted = true;
+        AdvanceCoach();
+        canvas.PlacingType = null;
+        nextButton.IsVisible = false;
+        if (current.Screen) ShowResult(true, "Rendering frame", "Running your shader once for each of the 64 pixels.");
+        else ShowResult(true, "Running tests", $"Feeding all {total} input combinations through your circuit.");
+
+        for (int r = 0; r < total; r++)
+        {
+            if (Step() == 0)
+            {
+                revealed = total; // skip: show every result at once
+                break;
+            }
+            revealed = r + 1;
+            canvas.SetInputs(run.Inputs[r]);
+            ApplyReveal(run);
+            Sound.Play(run.Pass(r) ? Sfx.CasePass : Sfx.CaseFail, 25);
+            await Task.Delay(Math.Max(Step(), 0));
+            if (id != runId) return; // level changed or run cancelled
+        }
+        SetRunning(false);
+        int cost = Career.Cost(canvas.Circuit);
+        bool overBudget = current.Kind == LevelKind.Contract && cost > current.Budget;
+        Sound.Play(run.AllPass && !overBudget ? Sfx.Pass : Sfx.Fail);
+
+        if (run.AllPass && overBudget)
+        {
+            canvas.SetInputs(before);
+            ShowResult(false, "Over budget",
+                $"Every case passes, but the parts cost {cost} cr and {current.Client} only budgeted {current.Budget} cr. Use fewer or cheaper parts, then run the tests again.");
+        }
+        else if (run.AllPass)
+        {
+            int creditsBefore = Career.Credits(save);
+            bool firstClear = save.Completed.Add(current.Id);
+            int profit = current.Payout - cost;
+            int? previousProfit = save.Earnings.TryGetValue(current.Id, out var prev) ? prev : null;
+            if (current.Kind == LevelKind.Contract && (previousProfit is null || profit > previousProfit))
+                save.Earnings[current.Id] = profit;
+            // Fill free board slots: after the last lesson this opens the board, after a delivery it replaces the job.
+            Career.RefillBoard(save);
+            int used = canvas.Circuit.PartCount;
+            if (!save.Best.TryGetValue(current.Id, out var best) || used < best) save.Best[current.Id] = used;
+            save.Save();
+
+            string body = current.Unlocks is { } u
+                ? $"{u} is now in your parts. Built with {used} parts."
+                : current.Id == "final"
+                    ? $"A full RGB frame, rendered by a GPU you built from a single NAND gate. Built with {used} parts."
+                    : $"Built with {used} parts.";
+            ShowResult(true, $"All {total} cases pass", body);
+            nextButton.IsVisible = NextLesson() is not null;
+            canvas.SetInputs(before);
+            BuildNav();
+            readBest.Text = save.Best[current.Id].ToString();
+            Passed?.Invoke(new LevelPassed(current, used, firstClear, creditsBefore, Career.Credits(save), cost, profit, previousProfit));
+        }
+        else if (run.Cycle)
+        {
+            canvas.SetInputs(before);
+            ShowResult(false, "Signal loop",
+                "A trace feeds back into its own chain, so the output never settles. Remove that trace and run the tests again.");
+        }
+        else
+        {
+            // Leave the board on the first failing case so the player can trace it.
+            int r = Enumerable.Range(0, total).First(x => !run.Pass(x));
+            canvas.SetInputs(run.Inputs[r]);
+            string Fmt(string[] names, bool[] v) => string.Join("  ", names.Select((nm, k) => $"{nm}={(v[k] ? 1 : 0)}"));
+            ShowResult(false, $"{run.Passing} of {total} cases pass",
+                current.Screen
+                    ? "Mismatched pixels are outlined in red. The board now shows the first one:"
+                    : "The board now shows the first failing case:",
+                $"{Fmt(current.Inputs, run.Inputs[r])}\nwanted  {Fmt(current.Outputs, run.Expected[r])}\nyours   {Fmt(current.Outputs, run.Got[r])}");
+        }
+        ApplyReveal(run);
+    }
+}

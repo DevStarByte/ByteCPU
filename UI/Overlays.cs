@@ -1,0 +1,452 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using ByteGPU.Sim;
+
+namespace ByteGPU.UI;
+
+/// <summary>A card shown above the current screen, plus what should get keyboard focus when it opens.</summary>
+public sealed record Overlay(Control Card, Action Focus);
+
+/// <summary>Builders for the pause menu, settings, how-to-play and level-complete cards.</summary>
+public static class Overlays
+{
+    static CyberPanel Card(double width, params Control[] children)
+    {
+        var stack = new StackPanel { Margin = new Thickness(28, 24, 28, 26), Spacing = 14 };
+        foreach (var c in children) stack.Children.Add(c);
+        var card = new CyberPanel
+        {
+            Cut = 14,
+            Width = width,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = stack,
+        };
+        card.Classes.Add("key");
+        return card;
+    }
+
+    static TextBlock Title(string text)
+    {
+        var t = new TextBlock { Text = text };
+        t.Classes.Add("title");
+        return t;
+    }
+
+    static TextBlock Body(string text)
+    {
+        var t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20 };
+        t.Classes.Add("subtitle");
+        return t;
+    }
+
+    // ---------- pause ----------
+
+    public static Overlay Pause(Level level, Action resume, Action restart, Action howTo, Action settings, Action mainMenu, Action quit)
+    {
+        var menu = new MenuList(compact: true);
+        menu.Add("Resume", resume, "Esc");
+        menu.Add("Restart level", restart);
+        menu.Add("How to play", howTo);
+        menu.Add("Settings", settings);
+        menu.Add("Main menu", mainMenu);
+        menu.Add("Quit game", quit);
+        var card = Card(380,
+            new StackPanel { Spacing = 2, Children = { GameScreen.Meta(level.IsSandbox ? "Free build" : level.Title), Title("Paused") } },
+            menu);
+        return new Overlay(card, menu.FocusFirst);
+    }
+
+    // ---------- settings ----------
+
+    public static Overlay Settings(GameSettings s, Action changed, Action done)
+    {
+        Control Row(string label, string? hint, Control control)
+        {
+            var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeight.Medium });
+            if (hint is not null)
+            {
+                var h = new TextBlock { Text = hint, TextWrapping = TextWrapping.Wrap };
+                h.Classes.Add("muted");
+                h.Classes.Add("small");
+                text.Children.Add(h);
+            }
+            control.VerticalAlignment = VerticalAlignment.Center;
+            var row = GameScreen.Row(text, control);
+            row.MinHeight = 44;
+            return row;
+        }
+
+        ToggleSwitch Toggle(bool value, Action<bool> set)
+        {
+            var t = new ToggleSwitch { IsChecked = value, OnContent = "", OffContent = "", MinWidth = 0 };
+            t.IsCheckedChanged += (_, _) =>
+            {
+                set(t.IsChecked == true);
+                Sound.Play(Sfx.UiMove);
+                changed();
+            };
+            return t;
+        }
+
+        var sound = Toggle(s.SoundOn, v => s.SoundOn = v);
+
+        var volumeValue = GameScreen.Mono($"{s.Volume:0}");
+        volumeValue.Width = 28;
+        volumeValue.TextAlignment = TextAlignment.Right;
+        var volume = new Slider { Minimum = 0, Maximum = 100, Value = s.Volume, Width = 170 };
+        volume.ValueChanged += (_, e) =>
+        {
+            s.Volume = Math.Round(e.NewValue);
+            volumeValue.Text = $"{s.Volume:0}";
+            changed();
+            Sound.Play(Sfx.UiMove, 60); // preview at the new level
+        };
+        var volumeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { volume, volumeValue } };
+
+        var flow = Toggle(s.SignalFlow, v => s.SignalFlow = v);
+
+        var speed = new ListBox { ItemsSource = new[] { "Normal", "Fast", "Instant" }, SelectedIndex = s.RunSpeed };
+        speed.Classes.Add("segmented");
+        speed.SelectionChanged += (_, _) =>
+        {
+            if (speed.SelectedIndex < 0) return;
+            s.RunSpeed = speed.SelectedIndex;
+            Sound.Play(Sfx.UiMove);
+            changed();
+        };
+
+        var fullscreen = Toggle(s.Fullscreen, v => s.Fullscreen = v);
+
+        var doneButton = new Button { Content = "Done", HorizontalAlignment = HorizontalAlignment.Right };
+        doneButton.Classes.Add("primary");
+        doneButton.Click += (_, _) => done();
+
+        var card = Card(480,
+            Title("Settings"),
+            Row("Sound effects", null, sound),
+            Row("Volume", null, volumeRow),
+            Row("Signal animation", "Dots flowing along live wires", flow),
+            Row("Test playback", "How fast a test run steps through cases", speed),
+            Row("Fullscreen", "F11 also toggles it", fullscreen),
+            doneButton);
+        return new Overlay(card, () => sound.Focus());
+    }
+
+    // ---------- how to play ----------
+
+    public static Overlay HowTo(Action close)
+    {
+        Control Section(string icon, string heading, string text)
+        {
+            var h = new TextBlock { Text = heading };
+            h.Classes.Add("heading");
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+            g.Children.Add(new Icon { Kind = icon, Size = 16, Foreground = Tokens.Accent, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 14, 0) });
+            var col = new StackPanel { Spacing = 3, Children = { h, Body(text) } };
+            Grid.SetColumn(col, 1);
+            g.Children.Add(col);
+            return g;
+        }
+
+        Control Key(string keys, string action)
+        {
+            var kbd = new Border { Child = new TextBlock { Text = keys }, MinWidth = 96 };
+            kbd.Classes.Add("kbd");
+            var t = new TextBlock { Text = action, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+            t.Classes.Add("subtitle");
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+            g.Children.Add(kbd);
+            Grid.SetColumn(t, 1);
+            g.Children.Add(t);
+            return g;
+        }
+
+        var close1 = new Button { Content = "Got it", HorizontalAlignment = HorizontalAlignment.Right };
+        close1.Classes.Add("primary");
+        close1.Click += (_, _) => close();
+
+        var keys = new StackPanel
+        {
+            Spacing = 6,
+            Children =
+            {
+                Key("Pin to pin", "Drag to connect a wire"),
+                Key("Click input", "Flip it between 0 and 1"),
+                Key("Right-click", "Remove a part or wire"),
+                Key("Shift + click", "Place several of the same part"),
+                Key("Scroll / Home", "Zoom the board / fit it to the view"),
+                Key("Esc", "Pause menu"),
+            },
+        };
+
+        var content = new StackPanel
+        {
+            Spacing = 16,
+            Children =
+            {
+                Title("How to play"),
+                Section("target", "The goal", "Each level asks for a circuit. Wire parts between the inputs on the left and the outputs on the right so every input combination gives the wanted output."),
+                Section("boxes", "Building", "Pick a part from the bar above the board and click to drop it. Drag from one pin to another to wire them. An input pin takes one wire; an output can feed as many as you like."),
+                Section("play", "Testing", "Run tests plays every input combination through your circuit. Results only show once the run has finished."),
+                Section("layers", "Unlocking", "Each tutorial lesson turns the circuit you built into a chip in your parts bar, so you build on your own earlier work."),
+                Section("image", "Shaders", "For shader jobs your circuit runs once for every pixel of an 8×8 screen, given that pixel's X and Y. That is exactly what a GPU does, millions of times per frame."),
+                Section("briefcase", "Contracts", "Once the tutorial is done, clients post jobs on the contract board: fridges, coffee machines, lifts, game consoles. Delivered contracts pay credits, and credits raise your rank so bigger clients will hire you."),
+                keys,
+                close1,
+            },
+        };
+
+        var scroll = new ScrollViewer { Content = new Border { Padding = new Thickness(28, 24, 28, 26), Child = content } };
+        var card = new CyberPanel
+        {
+            Cut = 14,
+            Width = 600,
+            MaxHeight = 760,
+            Margin = new Thickness(0, 32),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = scroll,
+        };
+        card.Classes.Add("key");
+        // Focus the button for Enter/Esc, but keep the card scrolled to its title.
+        return new Overlay(card, () =>
+        {
+            close1.Focus();
+            Dispatcher.UIThread.Post(scroll.ScrollToHome, DispatcherPriority.Background);
+        });
+    }
+
+    // ---------- contract brief ----------
+
+    public static Overlay Brief(Level c, SaveGame save, Action accept, Action? decline, Action back)
+    {
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        header.Children.Add(new Border { Margin = new Thickness(0, 0, 14, 0), Child = CareerScreen.Monogram(c.Client!, 44) });
+        var who = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Spacing = 2,
+            Children = { new TextBlock { Text = c.Client, FontSize = 14, FontWeight = FontWeight.Medium }, GameScreen.Meta($"From {c.Contact}") },
+        };
+        Grid.SetColumn(who, 1);
+        header.Children.Add(who);
+
+        Control Pins(string label, string[] names)
+        {
+            var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
+            foreach (var n in names)
+            {
+                var chip = new Border { Child = new TextBlock { Text = n }, Margin = new Thickness(0, 0, 6, 6) };
+                chip.Classes.Add("kbd");
+                wrap.Children.Add(chip);
+            }
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("72,*") };
+            g.Children.Add(GameScreen.Meta(label));
+            Grid.SetColumn(wrap, 1);
+            g.Children.Add(wrap);
+            return g;
+        }
+
+        Control Money(string label, string value, IBrush brush) => new StackPanel
+        {
+            Spacing = 0,
+            Children =
+            {
+                GameScreen.Meta(label),
+                new TextBlock { Text = value, FontFamily = Tokens.Mono, FontSize = 22, FontWeight = FontWeight.Bold, Foreground = brush },
+            },
+        };
+        var pay = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 36,
+            Children = { Money("Fee", $"{c.Payout} cr", Tokens.Accent), Money("Parts budget", $"{c.Budget} cr", Tokens.TextPrimary) },
+        };
+        if (save.Earnings.TryGetValue(c.Id, out var best)) pay.Children.Add(Money("Your best profit", $"{best} cr", Tokens.TextSecondary));
+
+        bool delivered = save.Completed.Contains(c.Id);
+        var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 2, -18, 0) };
+        menu.Add(delivered ? "Rebuild it cheaper" : "Accept contract", accept, "Enter");
+        if (decline is not null) menu.Add("Decline offer", decline);
+        menu.Add("Back to the board", back, "Esc");
+
+        var title = Title(c.Title);
+        var card = Card(540,
+            header,
+            title,
+            Body(c.Description),
+            new StackPanel { Spacing = 4, Children = { Pins("Inputs", c.Inputs), Pins("Outputs", c.Outputs) } },
+            pay,
+            Body("You're paid the fee minus what your parts cost. Prices are on the part buttons."),
+            menu);
+        return new Overlay(card, menu.FocusFirst);
+    }
+
+    // ---------- lesson complete ----------
+
+    public static Overlay LessonComplete(LevelPassed r, bool tutorialJustFinished, Action next, Action stay, Action contracts)
+    {
+        var content = new List<Control>
+        {
+            new StackPanel { Spacing = 2, Children = { GameScreen.Meta(r.Level.Title), Title(tutorialJustFinished ? "Tutorial complete" : "Lesson complete") } },
+        };
+
+        if (r.Level.Unlocks is { } unlock && r.FirstClear)
+            content.Add(NewPart(unlock));
+
+        content.Add(Body(tutorialJustFinished
+            ? "You've built every basic chip from a single NAND gate. Clients have noticed: the contract board is open."
+            : $"Built with {r.Parts} parts."));
+
+        var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 4, -18, 0) };
+        if (tutorialJustFinished) menu.Add("Open the contract board", contracts, "Enter");
+        else menu.Add("Next lesson", next, "Enter");
+        menu.Add("Keep building", stay);
+        content.Add(menu);
+
+        var card = Card(480, content.ToArray());
+        return new Overlay(card, menu.FocusFirst);
+    }
+
+    static Control NewPart(string unlock)
+    {
+        var glyph = new SymbolGlyph(unlock) { Width = 54, Height = 40 };
+        var heading = new TextBlock { Text = $"New part: {unlock}" };
+        heading.Classes.Add("heading");
+        var hint = new TextBlock { Text = "It's in your parts bar from now on.", TextWrapping = TextWrapping.Wrap };
+        hint.Classes.Add("muted");
+        hint.Classes.Add("small");
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        row.Children.Add(new Border
+        {
+            Background = Tokens.BgInput, BorderBrush = Tokens.BorderDefault, BorderThickness = new Thickness(1),
+            Padding = new Thickness(10), Margin = new Thickness(0, 0, 14, 0), Child = glyph,
+        });
+        var txt = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { heading, hint } };
+        Grid.SetColumn(txt, 1);
+        row.Children.Add(txt);
+        return row;
+    }
+
+    /// <summary>Fee, parts and profit as a small receipt.</summary>
+    static Control Breakdown(LevelPassed r)
+    {
+        Control Line(string label, string value, IBrush brush, bool bold = false)
+        {
+            var v = new TextBlock { Text = value, FontFamily = Tokens.Mono, FontSize = 13, Foreground = brush, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal };
+            var l = new TextBlock { Text = label, FontSize = 13 };
+            l.Classes.Add("subtitle");
+            return GameScreen.Row(l, v);
+        }
+        var rule = new Border { Margin = new Thickness(0, 2) };
+        rule.Classes.Add("hairline");
+        return new Border
+        {
+            Background = Tokens.BgInput, BorderBrush = Tokens.BorderDefault, BorderThickness = new Thickness(1),
+            Padding = new Thickness(14, 10),
+            Child = new StackPanel
+            {
+                Spacing = 4,
+                Children =
+                {
+                    Line("Fee", $"{r.Level.Payout} cr", Tokens.TextPrimary),
+                    Line($"Parts ({r.Parts})", $"-{r.Cost} cr", Tokens.TextSecondary),
+                    rule,
+                    Line("Profit", $"{r.Profit} cr", Tokens.Accent, bold: true),
+                },
+            },
+        };
+    }
+
+    // ---------- contract complete ----------
+
+    public static Overlay ContractComplete(LevelPassed r, Action board, Action stay)
+    {
+        bool finale = r.Level.Id == "final";
+        int earned = r.CreditsAfter - r.CreditsBefore;
+
+        // The credits you actually gain count up with coin ticks, then the new balance settles.
+        var payout = new TextBlock
+        {
+            Text = earned > 0 ? "+0 cr" : "No change",
+            FontFamily = Tokens.Mono, FontSize = 34, FontWeight = FontWeight.Bold,
+            Foreground = earned > 0 ? Tokens.Accent : Tokens.TextMuted,
+        };
+        var balance = GameScreen.Meta(earned > 0 ? "" : $"Balance {r.CreditsAfter} cr");
+        if (earned > 0)
+        {
+            var started = DateTime.UtcNow;
+            const double duration = 900;
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+            timer.Tick += (_, _) =>
+            {
+                double t = Math.Min(1, (DateTime.UtcNow - started).TotalMilliseconds / duration);
+                double eased = 1 - Math.Pow(1 - t, 3);
+                payout.Text = $"+{(int)Math.Round(earned * eased)} cr";
+                Sound.Play(Sfx.Coin, 1f + (float)eased * 0.5f, 70);
+                if (t >= 1)
+                {
+                    timer.Stop();
+                    balance.Text = $"Balance {r.CreditsAfter} cr";
+                }
+            };
+            DispatcherTimer.RunOnce(timer.Start, TimeSpan.FromMilliseconds(500));
+        }
+
+        var content = new List<Control>
+        {
+            new StackPanel
+            {
+                Spacing = 2,
+                Children = { GameScreen.Meta(r.Level.Client ?? ""), Title(finale ? "Your GPU is complete" : "Contract delivered") },
+            },
+            Breakdown(r),
+            new StackPanel
+            {
+                Spacing = 0,
+                Children = { GameScreen.Meta(r.PreviousProfit is null ? "Credits earned" : "Credits gained over your last build"), payout, balance },
+            },
+        };
+        if (r.PreviousProfit is { } prev && r.Profit <= prev)
+            content.Add(Body($"Your best build for this job made {prev} cr. Beat that with cheaper parts to earn more."));
+
+        var before = Career.RankFor(r.CreditsBefore);
+        var after = Career.RankFor(r.CreditsAfter);
+        if (after != before)
+        {
+            var heading = new TextBlock { Text = $"Promoted to {after.Title}", Foreground = Tokens.Accent };
+            heading.Classes.Add("heading");
+            var hint = new TextBlock { Text = "New clients will hire you now. Check the contract board.", TextWrapping = TextWrapping.Wrap };
+            hint.Classes.Add("muted");
+            hint.Classes.Add("small");
+            var promo = new Border
+            {
+                Background = Tokens.AccentMuted, BorderBrush = Tokens.AccentDim, BorderThickness = new Thickness(1),
+                Padding = new Thickness(14, 10),
+                Child = new StackPanel { Spacing = 2, Children = { heading, hint } },
+            };
+            content.Add(promo);
+            DispatcherTimer.RunOnce(() => Sound.Play(Sfx.Pass, 1.19f), TimeSpan.FromMilliseconds(1500));
+        }
+
+        if (r.Level.Unlocks is { } unlock && r.FirstClear) content.Add(NewPart(unlock));
+
+        content.Add(Body(finale
+            ? $"{r.Level.Contact?.Split(',')[0]} writes: \"It works. Our own chip, rendering our own frame. Welcome to the team.\""
+            : $"{r.Level.Contact?.Split(',')[0]} signed off on it."));
+
+        var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 4, -18, 0) };
+        menu.Add("Back to the contract board", board, "Enter");
+        menu.Add("Keep building", stay);
+        content.Add(menu);
+
+        var card = Card(480, content.ToArray());
+        return new Overlay(card, menu.FocusFirst);
+    }
+}

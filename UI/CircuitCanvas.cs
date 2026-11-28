@@ -1,0 +1,751 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using ByteGPU.Sim;
+
+namespace ByteGPU.UI;
+
+/// <summary>The interactive board: place chips, route traces, toggle inputs, watch signals.</summary>
+public sealed class CircuitCanvas : Control
+{
+    public CircuitData Circuit { get; private set; } = new();
+    public Level Level { get; private set; } = Library.Levels[0];
+    public bool[] LiveInputs { get; private set; } = [];
+    public bool HasCycle { get; private set; }
+
+    /// <summary>Index of the truth-table row matching the live inputs.</summary>
+    public int LiveRow => LiveInputs.Select((b, i) => b ? 1 << i : 0).Sum();
+
+    string? placingType;
+    public string? PlacingType
+    {
+        get => placingType;
+        set
+        {
+            placingType = value;
+            InvalidateVisual();
+            PlacingChanged?.Invoke();
+        }
+    }
+
+    public event Action? PlacingChanged;
+
+    /// <summary>Raised whenever the circuit structure or layout changes (used for re-testing and saving).</summary>
+    public event Action? CircuitChanged;
+    /// <summary>Raised when an input terminal is toggled.</summary>
+    public event Action? InputsChanged;
+    /// <summary>Raised when parts are only moved (logic unchanged): save, but keep test results.</summary>
+    public event Action? LayoutChanged;
+
+    /// <summary>While a test run plays back, the board can't be edited (and plays its own sounds).</summary>
+    public bool Locked { get; set; }
+
+    /// <summary>Show the wanted value under each output (only once tests have run).</summary>
+    public bool ShowWanted
+    {
+        get => showWanted;
+        set { showWanted = value; InvalidateVisual(); }
+    }
+    bool showWanted;
+
+    /// <summary>Drive the input terminals from outside (test playback).</summary>
+    public void SetInputs(bool[] values)
+    {
+        LiveInputs = (bool[])values.Clone();
+        Recompute();
+        InputsChanged?.Invoke();
+    }
+
+    /// <summary>Global setting: animated dots on live wires.</summary>
+    public static bool FlowEnabled { get; set; } = true;
+
+    /// <summary>Show the control hints along the bottom edge.</summary>
+    public bool ShowHints { get; set; } = true;
+
+    // Signal flow: dots travel along high wires from output to input.
+    const double FlowSpacing = 18, FlowSpeed = 46;
+    static readonly IBrush FlowBrush = Tokens.TextPrimary;
+    double flowTime;
+    bool hasLiveWire, frameRequested, attached;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        attached = true;
+        RequestFrame();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        attached = false;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    void RequestFrame()
+    {
+        if (frameRequested || !attached || TopLevel.GetTopLevel(this) is not { } top) return;
+        frameRequested = true;
+        top.RequestAnimationFrame(t =>
+        {
+            frameRequested = false;
+            flowTime = t.TotalSeconds;
+            if (hasLiveWire && FlowEnabled) InvalidateVisual();
+            RequestFrame();
+        });
+    }
+
+    const double GridMinor = 24, GridMajor = 120, Snap = 12;
+
+    Evaluator? live;
+    bool[] liveOutputs = [], liveWanted = [];
+    Vector pan = new(60, 40);
+    double zoom = 1;
+    /// <summary>Keep fitting the circuit to the view on resize until the player pans or zooms.</summary>
+    bool autoFit = true;
+
+    enum DragMode { None, Node, Wire, Pan }
+    record struct PinRef(Node Node, int Pin, bool Output);
+
+    DragMode drag;
+    Node? dragNode;
+    Vector dragOffset;
+    Point pressScreen, mouseScreen, mouseWorld;
+    bool moved;
+    PinRef wireStart;
+    Node? hoverNode;
+    Wire? hoverWire;
+    PinRef? hoverPin;
+
+    // Pens and faces are built once from tokens.
+    static readonly IPen GridMinorPen = new Pen(new SolidColorBrush(Color.Parse("#0B6FA8D3")), 1);
+    static readonly IPen GridMajorPen = new Pen(new SolidColorBrush(Color.Parse("#3300E5FF")), 1);
+    static readonly IPen DieBorder = new Pen(Tokens.BorderStrong, 1);
+    static readonly IPen DieHover = new Pen(Tokens.Accent, 1);
+    static readonly IPen PadBorder = new Pen(Tokens.BorderStrong, 1);
+    static readonly IPen WireLowPen = new Pen(Tokens.WireLow, 2, lineJoin: PenLineJoin.Miter);
+    static readonly IPen WireHighPen = new Pen(Tokens.Accent, 2, lineJoin: PenLineJoin.Miter);
+    static readonly IPen WireGlowPen = new Pen(Tokens.WireGlow, 8, lineJoin: PenLineJoin.Round);
+    static readonly IPen WireHoverPen = new Pen(Tokens.TextPrimary, 2.5, lineJoin: PenLineJoin.Miter);
+    static readonly IPen WireDraftPen = new Pen(Tokens.AccentHover, 1.5, new DashStyle([4, 3], 0));
+    static readonly Typeface DisplayBold = new(Tokens.Display, FontStyle.Normal, FontWeight.Bold);
+    static readonly Typeface DisplaySemi = new(Tokens.Display, FontStyle.Normal, FontWeight.SemiBold);
+    static readonly Typeface MonoMedium = new(Tokens.Mono, FontStyle.Normal, FontWeight.Medium);
+    static readonly Typeface MonoBold = new(Tokens.Mono, FontStyle.Normal, FontWeight.Bold);
+    static readonly Typeface UiFace = new(Tokens.Ui);
+    static readonly IPen LeadLow = new Pen(Tokens.WireLow, 1.5);
+    static readonly IPen LeadHigh = new Pen(Tokens.Accent, 1.5);
+    static readonly IBrush TerminalOn = new SolidColorBrush(Color.Parse("#2600E5FF"));
+
+    public CircuitCanvas()
+    {
+        Focusable = true;
+        ClipToBounds = true;
+    }
+
+    public void Load(Level level, CircuitData circuit)
+    {
+        Level = level;
+        Circuit = circuit;
+        LiveInputs = new bool[level.Inputs.Length];
+        liveOutputs = [];
+        placingType = null;
+        hoverNode = null;
+        hoverWire = null;
+        hoverPin = null;
+        drag = DragMode.None;
+        autoFit = true;
+        if (Bounds.Width > 0) FitView();
+        Recompute();
+    }
+
+    public void Recompute()
+    {
+        live = new Evaluator(Circuit, Level);
+        var previous = liveOutputs;
+        liveOutputs = live.Run(LiveInputs, evaluateAll: true);
+        PlayOutputChange(previous, liveOutputs);
+        liveWanted = Level.Spec?.Invoke(LiveInputs) ?? [];
+        HasCycle = live.HasCycle;
+        hasLiveWire = Circuit.Wires.Any(w => Circuit.Nodes.Find(n => n.Id == w.FromNode) is { } f && OutValue(f, w.FromPin));
+        InvalidateVisual();
+    }
+
+    /// <summary>A ping when an output terminal flips, pitched by the direction it went.</summary>
+    void PlayOutputChange(bool[] before, bool[] after)
+    {
+        if (Locked || before.Length != after.Length) return;
+        bool rose = false, fell = false;
+        for (int i = 0; i < after.Length; i++)
+        {
+            rose |= after[i] && !before[i];
+            fell |= !after[i] && before[i];
+        }
+        if (rose) Sound.Play(Sfx.OutputUp, 40);
+        else if (fell) Sound.Play(Sfx.OutputDown, 40);
+    }
+
+    void Changed()
+    {
+        Recompute();
+        CircuitChanged?.Invoke();
+    }
+
+    /// <summary>Zooms and pans so the whole circuit is visible.</summary>
+    public void FitView()
+    {
+        if (Circuit.Nodes.Count == 0 || Bounds.Width <= 0) return;
+        var box = Circuit.Nodes.Select(NodeRect).Aggregate((a, b) => a.Union(b)).Inflate(new Thickness(48, 48, 48, 72));
+        zoom = Math.Clamp(Math.Min(Bounds.Width / box.Width, Bounds.Height / box.Height), 0.3, 1.5);
+        pan = new Vector(
+            (Bounds.Width - box.Width * zoom) / 2 - box.X * zoom,
+            (Bounds.Height - box.Height * zoom) / 2 - box.Y * zoom);
+        InvalidateVisual();
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (autoFit) FitView();
+    }
+
+    // ---------- geometry ----------
+
+    const double HeaderH = 24;
+
+    Size NodeSize(Node n)
+    {
+        if (n.IsIO)
+        {
+            var names = n.Type == "IN" ? Level.Inputs : Level.Outputs;
+            string label = n.Index < names.Length ? names[n.Index] : "";
+            return new Size(Math.Max(96, Math.Ceiling((52 + label.Length * 8.5) / Snap) * Snap), 36);
+        }
+        var spec = Library.Chips[n.Type];
+        int rows = Math.Max(Math.Max(spec.Inputs.Length, spec.Outputs.Length), 1);
+        double body = spec.IsGate ? Math.Max(48, rows * 24 + 24) : Math.Max(60, rows * 24 + 12);
+        return new Size(spec.IsGate ? 144 : 168, HeaderH + body);
+    }
+
+    Rect NodeRect(Node n) => new(new Point(n.X, n.Y), NodeSize(n));
+
+    /// <summary>Chips have a header row; their pins are spread over the body below it.</summary>
+    Point PinPos(Node n, int pin, bool output)
+    {
+        var s = NodeSize(n);
+        int count = output ? Library.OutCount(n) : Library.InCount(n);
+        double top = n.IsIO ? n.Y : n.Y + HeaderH;
+        double h = n.IsIO ? s.Height : s.Height - HeaderH;
+        double y = top + Math.Round(h * (pin + 1) / (count + 1));
+        return new Point(output ? n.X + s.Width : n.X, y);
+    }
+
+    /// <summary>Where the schematic symbol sits inside a chip card.</summary>
+    Rect SymbolRect(Node n)
+    {
+        var r = NodeRect(n);
+        var size = Symbols.BoxSize(n.Type);
+        double cy = r.Y + HeaderH + (r.Height - HeaderH) / 2;
+        return new Rect(r.Center.X - size.Width / 2, cy - size.Height / 2, size.Width, size.Height);
+    }
+
+    Point ToWorld(Point p) => new((p.X - pan.X) / zoom, (p.Y - pan.Y) / zoom);
+
+    PinRef? HitPin(Point w)
+    {
+        double r = Math.Max(9, 9 / zoom);
+        for (int i = Circuit.Nodes.Count - 1; i >= 0; i--)
+        {
+            var n = Circuit.Nodes[i];
+            for (int p = 0; p < Library.OutCount(n); p++)
+                if (Dist(PinPos(n, p, true), w) < r) return new PinRef(n, p, true);
+            for (int p = 0; p < Library.InCount(n); p++)
+                if (Dist(PinPos(n, p, false), w) < r) return new PinRef(n, p, false);
+        }
+        return null;
+    }
+
+    Node? HitNode(Point w)
+    {
+        for (int i = Circuit.Nodes.Count - 1; i >= 0; i--)
+            if (NodeRect(Circuit.Nodes[i]).Contains(w)) return Circuit.Nodes[i];
+        return null;
+    }
+
+    Wire? HitWire(Point w)
+    {
+        double tol = 6 / Math.Min(zoom, 1);
+        foreach (var wire in Circuit.Wires)
+        {
+            if (WireEnds(wire) is not var (a, b)) continue;
+            var pts = Trace(a, b);
+            for (int i = 1; i < pts.Count; i++)
+                if (SegmentDist(w, pts[i - 1], pts[i]) < tol) return wire;
+        }
+        return null;
+    }
+
+    (Point, Point)? WireEnds(Wire w)
+    {
+        var from = Circuit.Nodes.Find(n => n.Id == w.FromNode);
+        var to = Circuit.Nodes.Find(n => n.Id == w.ToNode);
+        if (from is null || to is null) return null;
+        return (PinPos(from, w.FromPin, true), PinPos(to, w.ToPin, false));
+    }
+
+    /// <summary>
+    /// Routes a PCB-style trace from an output pad to an input pad: horizontal runs and
+    /// vertical risers joined by 45° chamfers. Backward connections detour around.
+    /// </summary>
+    static List<Point> Trace(Point a, Point b)
+    {
+        const double lead = 18;
+        List<Point> corners;
+        if (b.X - a.X >= lead * 2)
+        {
+            double mx = Math.Round((a.X + b.X) / 2 / Snap) * Snap;
+            corners = [a, new(mx, a.Y), new(mx, b.Y), b];
+        }
+        else
+        {
+            double my = (a.Y + b.Y) / 2;
+            if (Math.Abs(b.Y - a.Y) < 30) my = Math.Max(a.Y, b.Y) + 48;
+            corners = [a, new(a.X + lead, a.Y), new(a.X + lead, my), new(b.X - lead, my), new(b.X - lead, b.Y), b];
+        }
+
+        var pts = new List<Point> { corners[0] };
+        for (int i = 1; i < corners.Count - 1; i++)
+        {
+            Point p = corners[i], q = corners[i - 1], r = corners[i + 1];
+            double din = Dist(q, p), dout = Dist(p, r);
+            if (din < 0.5 || dout < 0.5) continue;
+            double c = Math.Min(8, Math.Min(din, dout) / 2);
+            pts.Add(p + (q - p) / din * c);
+            pts.Add(p + (r - p) / dout * c);
+        }
+        pts.Add(corners[^1]);
+        return pts;
+    }
+
+    static double Dist(Point a, Point b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+
+    static double SegmentDist(Point p, Point a, Point b)
+    {
+        double dx = b.X - a.X, dy = b.Y - a.Y, len = dx * dx + dy * dy;
+        double t = len == 0 ? 0 : Math.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / len, 0, 1);
+        return Dist(p, new Point(a.X + t * dx, a.Y + t * dy));
+    }
+
+    static double SnapTo(double v) => Math.Round(v / Snap) * Snap;
+
+    // ---------- values ----------
+
+    bool OutValue(Node n, int pin) =>
+        live is not null && live.Values.TryGetValue(n.Id, out var v) && pin < v.Length && v[pin];
+
+    bool InValue(Node n, int pin) => live?.InputValue(n.Id, pin) ?? false;
+
+    // ---------- input ----------
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        Focus();
+        if (Locked) return;
+        var pt = e.GetCurrentPoint(this);
+        mouseScreen = pressScreen = pt.Position;
+        mouseWorld = ToWorld(mouseScreen);
+        moved = false;
+        var props = pt.Properties;
+
+        if (props.IsRightButtonPressed)
+        {
+            if (PlacingType is not null) { PlacingType = null; return; }
+            var n = HitNode(mouseWorld);
+            if (n is not null && !n.IsIO) { DeleteNode(n); return; }
+            var w = HitWire(mouseWorld);
+            if (w is not null) { DeleteWire(w); return; }
+            StartDrag(DragMode.Pan, e);
+            return;
+        }
+        if (props.IsMiddleButtonPressed) { StartDrag(DragMode.Pan, e); return; }
+        if (!props.IsLeftButtonPressed) return;
+
+        if (PlacingType is { } type)
+        {
+            var s = NodeSize(new Node { Type = type });
+            Circuit.Add(type, SnapTo(mouseWorld.X - s.Width / 2), SnapTo(mouseWorld.Y - s.Height / 2));
+            Sound.Play(Sfx.Place);
+            if (!e.KeyModifiers.HasFlag(KeyModifiers.Shift)) PlacingType = null;
+            Changed();
+            return;
+        }
+
+        if (HitPin(mouseWorld) is { } pin)
+        {
+            wireStart = pin;
+            StartDrag(DragMode.Wire, e);
+            return;
+        }
+
+        var node = HitNode(mouseWorld);
+        if (node is not null)
+        {
+            dragNode = node;
+            dragOffset = new Point(node.X, node.Y) - mouseWorld;
+            Circuit.Nodes.Remove(node); // bring to front
+            Circuit.Nodes.Add(node);
+            StartDrag(DragMode.Node, e);
+            return;
+        }
+
+        StartDrag(DragMode.Pan, e);
+    }
+
+    void StartDrag(DragMode mode, PointerEventArgs e)
+    {
+        drag = mode;
+        e.Pointer.Capture(this);
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        var pos = e.GetPosition(this);
+        var delta = pos - mouseScreen;
+        mouseScreen = pos;
+        mouseWorld = ToWorld(pos);
+        if (Dist(pos, pressScreen) > 3) moved = true;
+
+        switch (drag)
+        {
+            case DragMode.Pan:
+                pan += delta;
+                if (moved) autoFit = false;
+                break;
+            case DragMode.Node when dragNode is not null:
+                var target = mouseWorld + dragOffset;
+                dragNode.X = SnapTo(target.X);
+                dragNode.Y = SnapTo(target.Y);
+                break;
+            case DragMode.None:
+                hoverPin = HitPin(mouseWorld);
+                hoverNode = hoverPin is null ? HitNode(mouseWorld) : null;
+                hoverWire = hoverPin is null && hoverNode is null ? HitWire(mouseWorld) : null;
+                Cursor = hoverPin is not null || hoverNode?.Type == "IN" ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
+                break;
+        }
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        switch (drag)
+        {
+            case DragMode.Wire:
+                if (HitPin(mouseWorld) is { } end) Connect(wireStart, end);
+                break;
+            case DragMode.Node when dragNode is not null:
+                if (!moved && dragNode.Type == "IN")
+                {
+                    LiveInputs[dragNode.Index] = !LiveInputs[dragNode.Index];
+                    Sound.Play(LiveInputs[dragNode.Index] ? Sfx.FlipUp : Sfx.FlipDown);
+                    Recompute();
+                    InputsChanged?.Invoke();
+                }
+                else if (moved) LayoutChanged?.Invoke();
+                break;
+        }
+        drag = DragMode.None;
+        dragNode = null;
+        e.Pointer.Capture(null);
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        var before = ToWorld(p);
+        zoom = Math.Clamp(zoom * (e.Delta.Y > 0 ? 1.1 : 1 / 1.1), 0.3, 3);
+        autoFit = false;
+        pan = new Vector(p.X - before.X * zoom, p.Y - before.Y * zoom);
+        mouseWorld = ToWorld(p);
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            // Esc cancels placing here; otherwise it bubbles up and opens the pause menu.
+            case Key.Escape when PlacingType is not null || drag != DragMode.None:
+                PlacingType = null;
+                drag = DragMode.None;
+                e.Handled = true;
+                break;
+            case Key.Delete or Key.Back when !Locked:
+                if (hoverNode is { IsIO: false } n) DeleteNode(n);
+                else if (hoverWire is not null) DeleteWire(hoverWire);
+                break;
+            case Key.Home:
+                autoFit = true;
+                FitView();
+                break;
+        }
+    }
+
+    void Connect(PinRef a, PinRef b)
+    {
+        if (a.Output == b.Output || a.Node == b.Node) return;
+        var (o, i) = a.Output ? (a, b) : (b, a);
+        Circuit.Wires.RemoveAll(w => w.ToNode == i.Node.Id && w.ToPin == i.Pin); // an input takes one wire
+        Circuit.Wires.Add(new Wire { FromNode = o.Node.Id, FromPin = o.Pin, ToNode = i.Node.Id, ToPin = i.Pin });
+        Sound.Play(Sfx.Connect);
+        Changed();
+    }
+
+    void DeleteNode(Node n)
+    {
+        Circuit.Remove(n);
+        Sound.Play(Sfx.Remove);
+        hoverNode = null;
+        Changed();
+    }
+
+    void DeleteWire(Wire w)
+    {
+        Circuit.Wires.Remove(w);
+        Sound.Play(Sfx.Remove);
+        hoverWire = null;
+        Changed();
+    }
+
+    // ---------- rendering ----------
+
+    static FormattedText Text(string s, Typeface face, double size, IBrush brush) =>
+        new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, size, brush);
+
+    public override void Render(DrawingContext ctx)
+    {
+        var bounds = new Rect(Bounds.Size);
+        ctx.FillRectangle(Tokens.BgBase, bounds);
+
+        using (ctx.PushTransform(Matrix.CreateScale(zoom, zoom) * Matrix.CreateTranslation(pan.X, pan.Y)))
+        {
+            DrawGrid(ctx, bounds);
+
+            foreach (var w in Circuit.Wires)
+            {
+                if (WireEnds(w) is not var (a, b)) continue;
+                var from = Circuit.Nodes.Find(n => n.Id == w.FromNode)!;
+                bool on = OutValue(from, w.FromPin);
+                var geo = Polyline(Trace(a, b));
+                if (w == hoverWire) ctx.DrawGeometry(null, WireHoverPen, geo);
+                else if (on)
+                {
+                    ctx.DrawGeometry(null, WireGlowPen, geo);
+                    ctx.DrawGeometry(null, WireHighPen, geo);
+                    if (FlowEnabled) DrawFlow(ctx, Trace(a, b));
+                }
+                else ctx.DrawGeometry(null, WireLowPen, geo);
+            }
+
+            if (drag == DragMode.Wire)
+            {
+                var start = PinPos(wireStart.Node, wireStart.Pin, wireStart.Output);
+                var (a, b) = wireStart.Output ? (start, mouseWorld) : (mouseWorld, start);
+                ctx.DrawGeometry(null, WireDraftPen, Polyline(Trace(a, b)));
+            }
+
+            foreach (var n in Circuit.Nodes) DrawNode(ctx, n);
+
+            if (PlacingType is { } t && IsPointerOver && drag == DragMode.None)
+            {
+                var ghost = new Node { Type = t };
+                var s = NodeSize(ghost);
+                ghost.X = SnapTo(mouseWorld.X - s.Width / 2);
+                ghost.Y = SnapTo(mouseWorld.Y - s.Height / 2);
+                using (ctx.PushOpacity(0.5)) DrawNode(ctx, ghost, ghost: true);
+            }
+        }
+
+        if (ShowHints)
+        {
+            string hint = PlacingType is not null
+                ? $"Click to place {PlacingType}. Hold Shift to place several. Right-click or Esc cancels."
+                : "Drag between pins to wire. Click an input to flip it. Right-click removes. Scroll to zoom, Home to fit.";
+            var ht = Text(hint, UiFace, 11.5, Tokens.TextMuted);
+            ctx.DrawText(ht, new Point(16, bounds.Height - ht.Height - 12));
+        }
+
+        if (HasCycle)
+        {
+            var warn = Text("A trace loops back into its own chain. Remove it to get a stable signal.", UiFace, 12.5, Tokens.Danger);
+            var box = new Rect(16, 14, warn.Width + 24, warn.Height + 12);
+            ctx.DrawGeometry(Tokens.DangerMuted, new Pen(Tokens.Danger, 1), Tokens.Chamfer(box, 6));
+            ctx.DrawText(warn, new Point(28, 20));
+        }
+    }
+
+    void DrawGrid(DrawingContext ctx, Rect screen)
+    {
+        var tl = ToWorld(screen.TopLeft);
+        var br = ToWorld(screen.BottomRight);
+        if (zoom >= 0.5)
+        {
+            for (double x = Math.Floor(tl.X / GridMinor) * GridMinor; x <= br.X; x += GridMinor)
+                ctx.DrawLine(GridMinorPen, new Point(x, tl.Y), new Point(x, br.Y));
+            for (double y = Math.Floor(tl.Y / GridMinor) * GridMinor; y <= br.Y; y += GridMinor)
+                ctx.DrawLine(GridMinorPen, new Point(tl.X, y), new Point(br.X, y));
+        }
+        // Crosshair marks at major intersections
+        for (double x = Math.Floor(tl.X / GridMajor) * GridMajor; x <= br.X; x += GridMajor)
+            for (double y = Math.Floor(tl.Y / GridMajor) * GridMajor; y <= br.Y; y += GridMajor)
+            {
+                ctx.DrawLine(GridMajorPen, new Point(x - 6, y), new Point(x + 6, y));
+                ctx.DrawLine(GridMajorPen, new Point(x, y - 6), new Point(x, y + 6));
+            }
+    }
+
+    /// <summary>Evenly spaced dots moving along the trace, phase-locked to the clock so all wires flow together.</summary>
+    void DrawFlow(DrawingContext ctx, List<Point> pts)
+    {
+        double offset = flowTime * FlowSpeed % FlowSpacing;
+        double walked = 0, next = offset;
+        for (int i = 1; i < pts.Count; i++)
+        {
+            double len = Dist(pts[i - 1], pts[i]);
+            while (next <= walked + len)
+            {
+                double t = (next - walked) / len;
+                var p = new Point(pts[i - 1].X + (pts[i].X - pts[i - 1].X) * t, pts[i - 1].Y + (pts[i].Y - pts[i - 1].Y) * t);
+                ctx.FillRectangle(FlowBrush, new Rect(p.X - 1.5, p.Y - 1.5, 3, 3));
+                next += FlowSpacing;
+            }
+            walked += len;
+        }
+    }
+
+    static StreamGeometry Polyline(List<Point> pts)
+    {
+        var geo = new StreamGeometry();
+        using var g = geo.Open();
+        g.BeginFigure(pts[0], false);
+        for (int i = 1; i < pts.Count; i++) g.LineTo(pts[i]);
+        g.EndFigure(false);
+        return geo;
+    }
+
+    void DrawNode(DrawingContext ctx, Node n, bool ghost = false)
+    {
+        var r = NodeRect(n);
+        bool hover = !ghost && n == hoverNode;
+
+        if (n.IsIO) DrawTerminal(ctx, n, r, hover, ghost);
+        else DrawDie(ctx, n, r, hover, ghost);
+
+        for (int i = 0; i < Library.InCount(n); i++)
+            DrawPad(ctx, PinPos(n, i, false), !ghost && InValue(n, i), IsHoverPin(n, i, false));
+        for (int i = 0; i < Library.OutCount(n); i++)
+            DrawPad(ctx, PinPos(n, i, true), !ghost && OutValue(n, i), IsHoverPin(n, i, true));
+    }
+
+    bool IsHoverPin(Node n, int pin, bool output) =>
+        hoverPin is { } hp && hp.Node == n && hp.Output == output && hp.Pin == pin;
+
+    void DrawDie(DrawingContext ctx, Node n, Rect r, bool hover, bool ghost)
+    {
+        var spec = Library.Chips[n.Type];
+        var cat = Tokens.Category(spec.Category);
+        ctx.DrawGeometry(Tokens.BgPanel, hover ? DieHover : DieBorder, Tokens.Chamfer(r, 8));
+
+        // Header: category bar, name, and the live output bits.
+        ctx.FillRectangle(cat, new Rect(r.X + 10, r.Y + 6, 2, HeaderH - 8));
+        var title = Text(spec.Name, DisplayBold, 15, Tokens.TextPrimary);
+        ctx.DrawText(title, new Point(r.X + 18, r.Y + 4));
+        if (!ghost)
+        {
+            var bits = string.Concat(Enumerable.Range(0, spec.Outputs.Length).Select(i => OutValue(n, i) ? '1' : '0'));
+            var bt = Text(bits, MonoMedium, 11, bits.Contains('1') ? Tokens.Accent : Tokens.TextMuted);
+            ctx.DrawText(bt, new Point(r.Right - 12 - bt.Width, r.Y + 7));
+        }
+
+        var sym = SymbolRect(n);
+        var symPen = new Pen(Tokens.TextPrimary, 1.5, lineJoin: PenLineJoin.Round);
+
+        if (Symbols.IsGateShape(n.Type))
+        {
+            // Leads from each pad to the symbol, lit by their signal.
+            for (int i = 0; i < spec.Inputs.Length; i++)
+            {
+                var p = PinPos(n, i, false);
+                bool on = !ghost && InValue(n, i);
+                double x = Symbols.InputX(n.Type, sym, p.Y);
+                ctx.DrawLine(on ? LeadHigh : LeadLow, new Point(p.X + 5, p.Y), new Point(x, p.Y));
+            }
+            var o = PinPos(n, 0, true);
+            var so = Symbols.Output(sym);
+            var outPen = !ghost && OutValue(n, 0) ? LeadHigh : LeadLow;
+            ctx.DrawLine(outPen, so, new Point(o.X - 5, so.Y));
+            if (Math.Abs(so.Y - o.Y) > 0.5) ctx.DrawLine(outPen, new Point(o.X - 5, so.Y), new Point(o.X - 5, o.Y));
+        }
+        Symbols.Draw(ctx, n.Type, sym, symPen, Tokens.BgPanel);
+
+        // Pin names: above the lead for gates (schematic style), beside the pad for blocks.
+        for (int i = 0; i < spec.Inputs.Length; i++)
+        {
+            var p = PinPos(n, i, false);
+            var t = Text(spec.Inputs[i].ToLowerInvariant(), MonoMedium, 9.5, Tokens.TextMuted);
+            ctx.DrawText(t, spec.IsGate ? new Point(p.X + 9, p.Y - t.Height - 1) : new Point(p.X + 9, p.Y - t.Height / 2));
+        }
+        for (int i = 0; i < spec.Outputs.Length; i++)
+        {
+            var p = PinPos(n, i, true);
+            var t = Text(spec.Outputs[i].ToLowerInvariant(), MonoMedium, 9.5, Tokens.TextMuted);
+            ctx.DrawText(t, spec.IsGate ? new Point(p.X - 9 - t.Width, p.Y - t.Height - 1) : new Point(p.X - 9 - t.Width, p.Y - t.Height / 2));
+        }
+    }
+
+    void DrawTerminal(DrawingContext ctx, Node n, Rect r, bool hover, bool ghost)
+    {
+        bool isIn = n.Type == "IN";
+        bool v = !ghost && (isIn ? LiveInputs[n.Index] : n.Index < liveOutputs.Length && liveOutputs[n.Index]);
+        bool hasWant = showWanted && !isIn && !ghost && n.Index < liveWanted.Length;
+        bool mismatch = hasWant && liveWanted[n.Index] != v;
+
+        IPen border = mismatch ? new Pen(Tokens.Danger, 1) : v ? new Pen(Tokens.Accent, 1) : hover ? DieHover : DieBorder;
+        ctx.DrawGeometry(v ? TerminalOn : Tokens.BgInput, border, Tokens.Chamfer(r, 8));
+
+        string label = (isIn ? Level.Inputs : Level.Outputs)[n.Index];
+        var lt = Text(label, DisplaySemi, 15, Tokens.TextPrimary);
+        var bit = Text(v ? "1" : "0", MonoBold, 16, v ? Tokens.Accent : Tokens.TextMuted);
+
+        // The bit sits in a well on the outer edge of the terminal.
+        var well = isIn ? new Rect(r.X + 6, r.Y + 6, 24, r.Height - 12) : new Rect(r.Right - 30, r.Y + 6, 24, r.Height - 12);
+        ctx.FillRectangle(v ? Tokens.AccentMuted : Tokens.BgBase, well);
+        ctx.DrawText(bit, new Point(well.Center.X - bit.Width / 2, well.Center.Y - bit.Height / 2));
+        double lx = isIn ? well.Right + 10 : r.X + 12;
+        ctx.DrawText(lt, new Point(lx, r.Center.Y - lt.Height / 2));
+
+        if (hasWant)
+        {
+            var wt = Text($"want {(liveWanted[n.Index] ? 1 : 0)}", MonoMedium, 10, mismatch ? Tokens.Danger : Tokens.TextMuted);
+            ctx.DrawText(wt, new Point(r.Right - wt.Width, r.Bottom + 4));
+        }
+    }
+
+    static void DrawPad(DrawingContext ctx, Point p, bool on, bool hover)
+    {
+        double s = hover ? 6 : 4;
+        var rect = new Rect(p.X - s, p.Y - s, s * 2, s * 2);
+        if (hover) ctx.DrawRectangle(Tokens.AccentMuted, new Pen(Tokens.AccentHover, 1.5), rect);
+        else ctx.DrawRectangle(on ? Tokens.Accent : Tokens.BgRaised, on ? null : PadBorder, rect);
+    }
+}

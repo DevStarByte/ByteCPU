@@ -44,6 +44,7 @@ public sealed class MainWindow : Window
         ApplySettings();
         Workshop.RegisterAll(save);
         Career.Migrate(save);
+        Achievements.BackfillNandOnly(save);
         Achievements.Evaluate(save, notify: false); // grant what older saves already earned, without pop-ups
         save.Save();
         Achievements.Unlocked += ShowToast;

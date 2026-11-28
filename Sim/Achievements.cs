@@ -15,8 +15,7 @@ public static class Achievements
     static int Delivered(SaveGame s) => Career.Contracts.Count(c => s.Completed.Contains(c.Id));
     static int Stat(SaveGame s, string key) => s.Stats.TryGetValue(key, out var v) ? v : 0;
     static bool Done(SaveGame s, params string[] ids) => ids.All(s.Completed.Contains);
-    static IEnumerable<Level> Basics => Career.Lessons.Where(l => l.Chapter == "Basics");
-    static int NandBasics(SaveGame s) => Basics.Count(l => s.NandOnly.Contains(l.Id));
+    static int NandLessons(SaveGame s) => Career.Lessons.Count(l => s.NandOnly.Contains(l.Id));
     static Achievement Rank(string id, int index) => new(id, Career.Ranks[index].Title, $"Reach the rank {Career.Ranks[index].Title}.", "crown",
         s => Career.Credits(s) >= Career.Ranks[index].Credits,
         s => (Math.Min(Career.Credits(s), Career.Ranks[index].Credits), Career.Ranks[index].Credits));
@@ -47,8 +46,8 @@ public static class Achievements
         new("under-budget", "Thrifty", "Deliver a contract using at most half of its parts budget.", "banknote"),
         new("back-for-more", "Back for more", "Rebuild a delivered contract more cheaply and earn the difference.", "history"),
         new("pure-nand", "NAND purist", "Deliver a contract built from nothing but NAND gates.", "gem", Hidden: true),
-        new("nand-scholar", "Madness", "Finish every lesson of the basics tutorial using nothing but NAND gates.", "gem",
-            s => NandBasics(s) == Basics.Count(), s => (NandBasics(s), Basics.Count())),
+        new("nand-scholar", "Madness", "Finish every tutorial lesson using nothing but NAND gates (and REGs for memory).", "gem",
+            s => NandLessons(s) == Career.Lessons.Count(), s => (NandLessons(s), Career.Lessons.Count())),
         new("first-try", "Measure twice", "Deliver a contract on your first test run.", "target"),
         new("refactor", "Refactor", "Beat your own best part count on a level you've already solved.", "history"),
         new("night-shift", "Night shift", "Deliver a contract between midnight and 5 a.m.", "clock", Hidden: true),
@@ -80,6 +79,64 @@ public static class Achievements
         if (a is null || !save.Achievements.TryAdd(id, DateTime.UtcNow)) return;
         save.Save();
         if (notify) Unlocked?.Invoke(a);
+    }
+
+    /// <summary>
+    /// A board made of nothing but NAND gates. Clocked levels may also use REG, the one memory part:
+    /// feedback loops aren't allowed, so memory can't be built from NANDs alone.
+    /// </summary>
+    public static bool IsPureNand(CircuitData circuit, Level level)
+    {
+        var parts = circuit.Nodes.Where(n => !n.IsIO).ToList();
+        return parts.Count > 0 && parts.All(n => n.Type == "NAND" || (level.IsSequential && n.Type == "REG"));
+    }
+
+    /// <summary>
+    /// Older saves solved lessons before NAND-only builds were recorded: credit any solved lesson
+    /// whose saved board is pure NAND and still passes its tests.
+    /// </summary>
+    public static void BackfillNandOnly(SaveGame save)
+    {
+        bool changed = false;
+        foreach (var level in Career.Lessons)
+            if (save.Completed.Contains(level.Id) && !save.NandOnly.Contains(level.Id)
+                && save.Circuits.TryGetValue(level.Id, out var circuit)
+                && IsPureNand(circuit, level) && Solves(circuit, level))
+                changed |= save.NandOnly.Add(level.Id);
+        if (changed) save.Save();
+    }
+
+    /// <summary>Runs a level's tests on a board, the same way the game does.</summary>
+    static bool Solves(CircuitData circuit, Level level)
+    {
+        try
+        {
+            if (level.Sequence is { } seq)
+            {
+                IReadOnlyDictionary<int, int> state = new Dictionary<int, int>();
+                for (int t = 0; t < seq.Ticks; t++)
+                {
+                    var ev = new Evaluator(circuit, level, state);
+                    var got = ev.Run(seq.Inputs[t], evaluateAll: true);
+                    if (ev.HasCycle || !seq.Expected[t].AsSpan().SequenceEqual(got)) return false;
+                    state = ev.NextState();
+                }
+                return true;
+            }
+            if (level.Spec is not { } spec) return false;
+            var e = new Evaluator(circuit, level);
+            int n = level.Inputs.Length;
+            for (int r = 0; r < 1 << n; r++)
+            {
+                var row = Evaluator.Row(r, n);
+                if (!spec(row).AsSpan().SequenceEqual(e.Run(row))) return false;
+            }
+            return !e.HasCycle;
+        }
+        catch
+        {
+            return false; // a board from an older version the simulator can't read
+        }
     }
 
     /// <summary>Unlocks every save-based achievement whose condition now holds.</summary>

@@ -1505,7 +1505,7 @@ public sealed class GameScreen : UserControl
             if (!save.Best.ContainsKey(current.Id) || beatOwnBest) save.Best[current.Id] = used;
             var parts = canvas.Circuit.Nodes.Where(n => !n.IsIO).ToList();
             bool nandOnly = parts.All(n => n.Type == "NAND");
-            if (nandOnly) save.NandOnly.Add(current.Id);
+            if (Achievements.IsPureNand(canvas.Circuit, current)) save.NandOnly.Add(current.Id);
             save.Save();
 
             string body = current.Unlocks is { } u

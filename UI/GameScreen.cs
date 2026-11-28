@@ -545,7 +545,8 @@ public sealed class GameScreen : UserControl
         };
         speedText.Text = label;
         speedText.Foreground = save.Settings.RunSpeed == 0 ? Tokens.TextSecondary : Tokens.Accent;
-        speedButton.Content = new StackPanel
+        // Built once: speedText can only live in one panel, so rebuilding the content would re-parent it and crash.
+        speedButton.Content ??= new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,

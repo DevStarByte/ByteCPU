@@ -69,6 +69,7 @@ public static class Workshop
                 Inputs = c.Inputs,
                 Outputs = c.Outputs,
                 Category = ChipCategory.Custom,
+                Summary = "Your own chip, built in the workshop.",
                 Cost = c.Cost,
                 StateBits = c.StateBits,
                 DirectInputs = c.DirectInputs,
@@ -90,6 +91,7 @@ public static class Workshop
             Inputs = c.Inputs,
             Outputs = c.Outputs,
             Category = ChipCategory.Custom,
+            Summary = "Your own chip, built in the workshop.",
             Cost = c.Cost,
             Eval = ins =>
             {

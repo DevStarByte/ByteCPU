@@ -1085,8 +1085,7 @@ public sealed class GameScreen : UserControl
                 },
                 Margin = new Thickness(0, 0, 8, 4),
             };
-            ToolTip.SetTip(b, $"{string.Join(", ", spec.Inputs)} in, {string.Join(", ", spec.Outputs)} out"
-                + (current.Kind == LevelKind.Contract ? $". Costs {spec.Cost} cr per part." : ""));
+            ToolTip.SetTip(b, PartTip(spec, current.Kind == LevelKind.Contract));
             b.Click += (_, _) =>
             {
                 canvas.PlacingType = name;
@@ -1128,6 +1127,60 @@ public sealed class GameScreen : UserControl
             }, RoutingStrategies.Direct, handledEventsToo: true);
             parts.Children.Add(b);
         }
+    }
+
+    /// <summary>Hover card for a part: what it does, its pins and, for small logic parts, its truth table.</summary>
+    static Control PartTip(ChipSpec spec, bool showCost)
+    {
+        var panel = new StackPanel { Spacing = 6, MaxWidth = 300 };
+        panel.Children.Add(new TextBlock { Text = spec.Name, FontFamily = Tokens.Mono, FontWeight = FontWeight.Bold, Foreground = Tokens.Accent });
+        if (spec.Summary.Length > 0)
+            panel.Children.Add(new TextBlock { Text = spec.Summary, TextWrapping = TextWrapping.Wrap, Foreground = Tokens.TextPrimary });
+
+        // Truth table for logic without memory, while it stays small (up to 8 rows).
+        int n = spec.Inputs.Length;
+        if (!spec.IsStateful && n <= 3)
+        {
+            var cols = spec.Inputs.Concat(spec.Outputs).ToArray();
+            var grid = new Grid { Margin = new Thickness(0, 2, 0, 0) };
+            for (int c = 0; c < cols.Length; c++)
+                grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+            for (int r = 0; r <= 1 << n; r++) grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+            void Cell(string text, int row, int col, IBrush brush)
+            {
+                bool firstOut = col == n;
+                var t = new TextBlock
+                {
+                    Text = text, FontFamily = Tokens.Mono, Foreground = brush, TextAlignment = TextAlignment.Center, MinWidth = 22,
+                    Margin = new Thickness(firstOut ? 14 : 0, 0, 8, 0),
+                };
+                Grid.SetRow(t, row);
+                Grid.SetColumn(t, col);
+                grid.Children.Add(t);
+            }
+
+            for (int c = 0; c < cols.Length; c++) Cell(cols[c], 0, c, Tokens.TextMuted);
+            for (int row = 0; row < 1 << n; row++)
+            {
+                // Inputs read left to right as binary, first input as the high bit (00, 01, 10, 11).
+                var ins = new bool[n];
+                for (int i = 0; i < n; i++) ins[i] = ((row >> (n - 1 - i)) & 1) == 1;
+                var outs = spec.Eval(ins);
+                for (int i = 0; i < n; i++) Cell(ins[i] ? "1" : "0", row + 1, i, Tokens.TextSecondary);
+                for (int o = 0; o < outs.Length; o++)
+                    Cell(outs[o] ? "1" : "0", row + 1, n + o, outs[o] ? Tokens.Accent : Tokens.TextMuted);
+            }
+            panel.Children.Add(grid);
+        }
+
+        var pins = new TextBlock
+        {
+            Text = $"{string.Join(", ", spec.Inputs)} in, {string.Join(", ", spec.Outputs)} out" + (showCost ? $". Costs {spec.Cost} cr per part." : ""),
+            TextWrapping = TextWrapping.Wrap, Foreground = Tokens.TextMuted,
+        };
+        panel.Children.Add(pins);
+        return panel;
     }
 
     record TestRun(bool[][] Inputs, bool[][] Expected, bool[][] Got, bool Cycle)

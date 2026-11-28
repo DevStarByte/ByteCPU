@@ -67,6 +67,8 @@ public sealed class ChipSpec
     public bool IsGate { get; init; }
     /// <summary>Price per part in contracts, in credits.</summary>
     public int Cost { get; init; }
+    /// <summary>One or two plain sentences on what the part does (shown when hovering it in the parts list).</summary>
+    public string Summary { get; init; } = "";
 
     /// <summary>
     /// Memory parts: how many bits of state they keep and how the state changes on each clock tick.

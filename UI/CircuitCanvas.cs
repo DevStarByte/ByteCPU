@@ -671,12 +671,8 @@ public sealed class CircuitCanvas : Control
 
         if (PlacingType is { } type)
         {
-            var s = NodeSize(new Node { Type = type });
-            Record();
-            Circuit.Add(type, SnapTo(mouseWorld.X - s.Width / 2), SnapTo(mouseWorld.Y - s.Height / 2));
-            Sound.Play(Sfx.Place);
+            PlacePart(type, mouseWorld);
             if (!e.KeyModifiers.HasFlag(KeyModifiers.Shift)) PlacingType = null;
-            Changed();
             return;
         }
 
@@ -734,6 +730,41 @@ public sealed class CircuitCanvas : Control
         if (!shift) selected.Clear();
         marqueeStart = mouseWorld;
         StartDrag(DragMode.Marquee, e);
+    }
+
+    /// <summary>Adds a part centred on a world point as one undoable step.</summary>
+    void PlacePart(string type, Point world)
+    {
+        var s = NodeSize(new Node { Type = type });
+        Record();
+        Circuit.Add(type, SnapTo(world.X - s.Width / 2), SnapTo(world.Y - s.Height / 2));
+        Sound.Play(Sfx.Place);
+        Changed();
+    }
+
+    // ---------- drag from the parts list ----------
+
+    bool paletteOver;
+
+    /// <summary>A part is being dragged in from the parts list; <paramref name="pos"/> is in canvas coordinates.</summary>
+    public void PaletteDragMove(string type, Point pos)
+    {
+        if (Locked) return;
+        if (placingType != type) PlacingType = type;
+        mouseScreen = pos;
+        mouseWorld = ToWorld(pos);
+        paletteOver = new Rect(Bounds.Size).Contains(pos);
+        InvalidateVisual();
+    }
+
+    /// <summary>Ends a drag from the parts list: drops the part if released over the board.</summary>
+    public void PaletteDrop(string type, Point pos)
+    {
+        paletteOver = false;
+        PlacingType = null;
+        if (Locked || !new Rect(Bounds.Size).Contains(pos)) return;
+        PlacePart(type, ToWorld(pos));
+        Focus();
     }
 
     void StartDrag(DragMode mode, PointerEventArgs e)
@@ -969,7 +1000,7 @@ public sealed class CircuitCanvas : Control
                 ctx.DrawRectangle(Tokens.AccentMuted, new Pen(Tokens.Accent, 1 / zoom, new DashStyle([4, 3], 0)), box);
             }
 
-            if (PlacingType is { } t && IsPointerOver && drag == DragMode.None)
+            if (PlacingType is { } t && (IsPointerOver || paletteOver) && drag == DragMode.None)
             {
                 var ghost = new Node { Type = t };
                 var s = NodeSize(ghost);
@@ -982,7 +1013,7 @@ public sealed class CircuitCanvas : Control
         if (ShowHints)
         {
             string hint = PlacingType is not null
-                ? $"Click to place {PlacingType}. Hold Shift to place several. Right-click or Esc cancels."
+                ? paletteOver ? $"Release to drop {PlacingType}." : $"Click to place {PlacingType}. Hold Shift to place several. Right-click or Esc cancels."
                 : "Drag pin to pin to wire. Drag empty space to select. Right-click removes, right-drag pans. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a note to edit it.";
             var ht = Text(hint, UiFace, 11.5, Tokens.TextMuted);
             ctx.DrawText(ht, new Point(16, bounds.Height - ht.Height - 12));

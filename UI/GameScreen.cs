@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -1090,6 +1092,40 @@ public sealed class GameScreen : UserControl
                 canvas.PlacingType = name;
                 canvas.Focus();
             };
+            // Drag a part straight onto the board; a plain click still arms click-to-place.
+            Point? press = null;
+            bool dragging = false;
+            b.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
+            {
+                if (!e.GetCurrentPoint(b).Properties.IsLeftButtonPressed) return;
+                press = e.GetPosition(b);
+                dragging = false;
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
+            b.AddHandler(InputElement.PointerMovedEvent, (_, e) =>
+            {
+                if (press is not { } p0) return;
+                if (!dragging)
+                {
+                    var d = e.GetPosition(b) - p0;
+                    if (Math.Abs(d.X) + Math.Abs(d.Y) < 6) return;
+                    dragging = true;
+                }
+                canvas.PaletteDragMove(name, e.GetPosition(canvas));
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
+            b.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
+            {
+                if (press is null) return;
+                press = null;
+                if (!dragging) return;
+                dragging = false;
+                canvas.PaletteDrop(name, e.GetPosition(canvas));
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
+            b.AddHandler(InputElement.PointerCaptureLostEvent, (_, _) =>
+            {
+                if (dragging) canvas.PlacingType = null;
+                press = null;
+                dragging = false;
+            }, RoutingStrategies.Direct, handledEventsToo: true);
             parts.Children.Add(b);
         }
     }

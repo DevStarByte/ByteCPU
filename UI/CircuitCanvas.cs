@@ -154,7 +154,7 @@ public sealed class CircuitCanvas : Control
     static readonly IPen WireLowPen = new Pen(Tokens.WireLow, 2, lineJoin: PenLineJoin.Miter);
     static readonly IPen WireHighPen = new Pen(Tokens.Accent, 2, lineJoin: PenLineJoin.Miter);
     static readonly IPen WireGlowPen = new Pen(Tokens.WireGlow, 8, lineJoin: PenLineJoin.Round);
-    static readonly IPen WireHoverPen = new Pen(Tokens.TextPrimary, 2.5, lineJoin: PenLineJoin.Miter);
+    static readonly IPen WireHoverPen = new Pen(new SolidColorBrush(Tokens.GetColor("TextPrimaryColor"), 0.6), 6, lineJoin: PenLineJoin.Round);
     /// <summary>Pens for each wire color tag: dimmed when low, bright with a glow when high.</summary>
     static readonly (IPen Low, IPen High, IPen Glow)[] WireTagPens = Tokens.WireTags.Select(c => (
         (IPen)new Pen(new SolidColorBrush(c, 0.4), 2, lineJoin: PenLineJoin.Miter),
@@ -1051,8 +1051,9 @@ public sealed class CircuitCanvas : Control
                 bool on = OutValue(from, w.FromPin);
                 var geo = Polyline(Trace(a, b));
                 var tag = WireTag(w.Color);
+                // Hover adds a halo under the wire instead of replacing it, so its color stays visible while recoloring.
                 if (w == hoverWire) ctx.DrawGeometry(null, WireHoverPen, geo);
-                else if (on)
+                if (on)
                 {
                     ctx.DrawGeometry(null, tag?.Glow ?? WireGlowPen, geo);
                     ctx.DrawGeometry(null, tag?.High ?? WireHighPen, geo);

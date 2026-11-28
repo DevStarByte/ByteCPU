@@ -796,6 +796,9 @@ public sealed class GameScreen : UserControl
         runButton.IsVisible = level.HasTests;
         speedButton.IsVisible = level.HasTests;
         wavePanel.IsVisible = level.IsSequential;
+        screen.Frames = level.Frames;
+        screen.Frame = 0;
+        screen.Playing = true;
         seqGot = null;
         saveChipButton.IsVisible = workshop;
         chipsButton.IsVisible = workshop;
@@ -1044,7 +1047,8 @@ public sealed class GameScreen : UserControl
             screen.Target = run.Expected;
             screen.Got = run.Got;
             screen.Reveal = revealed;
-            screenMeta.Text = revealed == 0 ? "run tests to render" : $"{passed}/{revealed} pixels";
+            string frames = current.Frames > 1 ? $", {current.Frames} frames" : "";
+            screenMeta.Text = revealed == 0 ? $"run tests to render{frames}" : $"{passed}/{revealed} pixels{frames}";
         }
         else
         {
@@ -1122,23 +1126,33 @@ public sealed class GameScreen : UserControl
         AdvanceCoach();
         canvas.PlacingType = null;
         nextButton.IsVisible = false;
-        if (current.Screen) ShowResult(true, "Rendering frame", "Running your shader once for each of the 64 pixels.");
+        if (current.Screen)
+            ShowResult(true, current.Frames > 1 ? "Rendering animation" : "Rendering frame",
+                current.Frames > 1
+                    ? $"Running your shader for every pixel of all {current.Frames} frames, {total} runs in all."
+                    : "Running your shader once for each of the 64 pixels.");
         else ShowResult(true, "Running tests", $"Feeding all {total} input combinations through your circuit.");
 
-        for (int r = 0; r < total; r++)
+        // Big tests (animated shaders) reveal several cases per step so a run stays a couple of seconds long.
+        int batch = Math.Max(1, (int)Math.Ceiling(total / 80.0));
+        screen.Playing = false;
+        for (int r = 0; r < total; r += batch)
         {
             if (Step() == 0)
             {
                 revealed = total; // skip: show every result at once
                 break;
             }
-            revealed = r + 1;
-            canvas.SetInputs(run.Inputs[r]);
+            revealed = Math.Min(total, r + batch);
+            canvas.SetInputs(run.Inputs[revealed - 1]);
+            if (current.Screen) screen.Frame = (revealed - 1) / 64;
             ApplyReveal(run);
-            Sound.Play(run.Pass(r) ? Sfx.CasePass : Sfx.CaseFail, 25);
+            bool ok = Enumerable.Range(r, revealed - r).All(run.Pass);
+            Sound.Play(ok ? Sfx.CasePass : Sfx.CaseFail, 25);
             await Task.Delay(Math.Max(Step(), 0));
             if (id != runId) return; // level changed or run cancelled
         }
+        screen.Playing = true;
         SetRunning(false);
 
         Deliver(run.AllPass, run.Cycle, $"All {total} cases pass", () => canvas.SetInputs(before), () =>

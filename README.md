@@ -12,7 +12,7 @@ Built with C#, .NET 11 and [Avalonia](https://avaloniaui.net).
 - **Memory.** A second tutorial chapter adds a clock and the REG memory part. Build delay lines, toggles, registers and counters, then take clocked jobs like a metro turnstile, a car's turn signal and a four-phase traffic light. Clocked tests are shown as a timing diagram, tick by tick.
 - **Chip workshop.** Design your own parts: name a chip, choose its pins, build what's inside and save it. Custom chips appear in your parts bar for contracts and the sandbox, cost what their insides cost, and can be built from other custom chips.
 - **Ranks.** Profits raise your rank from Apprentice to Chip architect, and higher ranks unlock bigger clients.
-- **The GPU.** A game studio hires you to build their graphics chip: your circuit becomes a pixel shader that runs once for every pixel of an 8×8 screen, ending with a full-colour frame.
+- **The GPU.** A game studio hires you to build their graphics chip: your circuit becomes a pixel shader that runs once for every pixel of an 8×8 screen, ending with a full-colour frame. Then they want animation: build the frame timer, and your shaders get the frame number as an input, rendering scrolling, marching and blinking effects across 8 frames.
 
 Test results only appear once you run the tests. The run plays every input combination through your board while signals flow along the wires.
 

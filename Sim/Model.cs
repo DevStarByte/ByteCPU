@@ -111,6 +111,8 @@ public sealed class Level
     public string Chapter { get; init; } = "Basics";
 
     public bool IsSequential => Sequence is not null;
+    /// <summary>Shader levels: inputs beyond X0..Y2 are the frame number, so 9 inputs make 8 frames.</summary>
+    public int Frames => Screen ? 1 << Math.Max(0, Inputs.Length - 6) : 1;
     public bool HasTests => Spec is not null || Sequence is not null;
 
     /// <summary>Sidebar group the level is listed under.</summary>

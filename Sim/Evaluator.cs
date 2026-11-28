@@ -1,6 +1,9 @@
 namespace ByteGPU.Sim;
 
-/// <summary>Evaluates a combinational circuit for one set of input values.</summary>
+/// <summary>
+/// Evaluates a circuit for one set of input values. Memory parts output their stored state,
+/// which comes from <c>state</c>; <see cref="NextState"/> works out what they store on the next tick.
+/// </summary>
 public sealed class Evaluator
 {
     readonly CircuitData circuit;
@@ -9,15 +12,17 @@ public sealed class Evaluator
     readonly Dictionary<int, bool[]> memo = [];
     readonly HashSet<int> visiting = [];
     readonly int outputCount;
+    readonly IReadOnlyDictionary<int, int> state;
     bool[] inputs = [];
 
     public bool HasCycle { get; private set; }
     /// <summary>Output pin values of every evaluated node (after <see cref="Run"/>).</summary>
     public IReadOnlyDictionary<int, bool[]> Values => memo;
 
-    public Evaluator(CircuitData circuit, Level level)
+    public Evaluator(CircuitData circuit, Level level, IReadOnlyDictionary<int, int>? state = null)
     {
         this.circuit = circuit;
+        this.state = state ?? new Dictionary<int, int>();
         outputCount = level.Outputs.Length;
         byId = circuit.Nodes.ToDictionary(n => n.Id);
         foreach (var w in circuit.Wires)
@@ -58,6 +63,13 @@ public sealed class Evaluator
             outs = [node.Index < inputs.Length && inputs[node.Index]];
         else if (node.Type == "OUT")
             outs = [];
+        else if (Library.Chips[node.Type] is { IsStateful: true } mem)
+        {
+            // A memory part shows what it stored on the last tick; it doesn't look at its inputs now.
+            int bits = state.TryGetValue(id, out var v) ? v : 0;
+            outs = new bool[mem.Outputs.Length];
+            for (int i = 0; i < outs.Length; i++) outs[i] = ((bits >> i) & 1) == 1;
+        }
         else
         {
             var spec = Library.Chips[node.Type];
@@ -69,6 +81,20 @@ public sealed class Evaluator
         visiting.Remove(id);
         memo[id] = outs;
         return outs;
+    }
+
+    /// <summary>What every memory part stores on the next clock tick (call after <see cref="Run"/>).</summary>
+    public Dictionary<int, int> NextState()
+    {
+        var next = new Dictionary<int, int>();
+        foreach (var n in circuit.Nodes)
+        {
+            if (n.IsIO || !Library.Chips.TryGetValue(n.Type, out var spec) || !spec.IsStateful) continue;
+            var ins = new bool[spec.Inputs.Length];
+            for (int i = 0; i < ins.Length; i++) ins[i] = InputValue(n.Id, i);
+            next[n.Id] = spec.Next!(ins, state.TryGetValue(n.Id, out var v) ? v : 0) & ((1 << spec.StateBits) - 1);
+        }
+        return next;
     }
 
     /// <summary>Every input combination for the level, in binary counting order (input 0 is the low bit).</summary>

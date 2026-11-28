@@ -44,6 +44,7 @@ public static class Tokens
     public static readonly IBrush Warning = GetBrush("Warning");
     public static readonly IBrush Pulse = GetBrush("Pulse");
     public static readonly IBrush CustomPart = GetBrush("CustomPart");
+    public static readonly IBrush MemoryPart = GetBrush("MemoryPart");
     public static readonly IBrush WireLow = new SolidColorBrush(GetColor("WireLowColor"));
     public static readonly IBrush WireGlow = new SolidColorBrush(GetColor("WireGlowColor"));
     public static readonly IBrush Scanlines = GetBrush("Scanlines");
@@ -58,6 +59,7 @@ public static class Tokens
         ChipCategory.Arithmetic => Accent,
         ChipCategory.Routing => Warning,
         ChipCategory.Custom => CustomPart,
+        ChipCategory.Memory => MemoryPart,
         _ => Pulse,
     };
 

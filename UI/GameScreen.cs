@@ -56,6 +56,17 @@ public sealed class GameScreen : UserControl
     public event Action? WorkshopRequested;
 
     readonly Button saveChipButton = IconButton("save", "Save chip", "primary");
+
+    // Clocked levels: timing diagram, clock controls on the board, and the outputs seen on each tick of a run.
+    readonly CyberPanel wavePanel = new() { Cut = 10 };
+    readonly TextBlock waveMeta = Meta("");
+    readonly WaveformView wave = new();
+    bool[][]? seqGot;
+    readonly Border clockBar = new();
+    readonly TextBlock tickText = Mono("");
+    readonly Icon playIcon = new() { Kind = "play", Size = 14 };
+    readonly Button playButton = new();
+    readonly DispatcherTimer clockTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     readonly Button chipsButton = IconButton("chevron-left", "All chips", "ghost");
 
     // Inspector
@@ -261,6 +272,94 @@ public sealed class GameScreen : UserControl
         resultDetail.IsVisible = false;
     }
 
+    /// <summary>Reset / Step / Play controls for the clock, top-right of the board.</summary>
+    Control BuildClockBar()
+    {
+        Button Small(Control content, string tip, Action click)
+        {
+            var b = new Button { Content = content, Height = 30, MinHeight = 0, Padding = new Thickness(10, 0) };
+            b.Classes.Add("ghost");
+            ToolTip.SetTip(b, tip);
+            b.Click += (_, _) =>
+            {
+                click();
+                canvas.Focus();
+            };
+            return b;
+        }
+        var reset = Small(Follow(new Icon { Kind = "history", Size = 14 }, typeof(ContentPresenter)), "Reset the clock: clear all memory", () =>
+        {
+            StopClock();
+            canvas.ResetState();
+            Sound.Play(Sfx.UiBack);
+        });
+        var step = Small(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Children = { Follow(new Icon { Kind = "chevron-right", Size = 14 }, typeof(ContentPresenter)), Follow(new TextBlock { Text = "Step", VerticalAlignment = VerticalAlignment.Center }, typeof(ContentPresenter)) },
+        }, "Advance the clock by one tick", () =>
+        {
+            StopClock();
+            canvas.Tick();
+            Sound.Play(Sfx.Clock);
+        });
+        playButton.Classes.Add("ghost");
+        playButton.Height = 30;
+        playButton.MinHeight = 0;
+        playButton.Padding = new Thickness(10, 0);
+        playButton.Content = Follow(playIcon, typeof(ContentPresenter));
+        ToolTip.SetTip(playButton, "Run the clock (two ticks a second)");
+        playButton.Click += (_, _) =>
+        {
+            if (clockTimer.IsEnabled) StopClock();
+            else
+            {
+                clockTimer.Start();
+                playIcon.Kind = "pause";
+            }
+            canvas.Focus();
+        };
+        clockTimer.Tick += (_, _) =>
+        {
+            canvas.Tick();
+            Sound.Play(Sfx.Clock);
+        };
+        canvas.Ticked += () =>
+        {
+            tickText.Text = $"tick {canvas.TickCount}";
+            AdvanceCoach();
+        };
+        tickText.Margin = new Thickness(8, 0, 4, 0);
+        tickText.Text = "tick 0";
+
+        clockBar.HorizontalAlignment = HorizontalAlignment.Right;
+        clockBar.VerticalAlignment = VerticalAlignment.Top;
+        clockBar.Margin = new Thickness(16);
+        clockBar.Background = Tokens.BgPanel;
+        clockBar.BorderBrush = Tokens.BorderDefault;
+        clockBar.BorderThickness = new Thickness(1);
+        clockBar.Padding = new Thickness(4);
+        clockBar.Child = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            Children =
+            {
+                new Icon { Kind = "clock", Size = 13, Foreground = Tokens.MemoryPart, Margin = new Thickness(8, 0, 0, 0) },
+                tickText, reset, step, playButton,
+            },
+        };
+        clockBar.IsVisible = false;
+        return clockBar;
+    }
+
+    void StopClock()
+    {
+        clockTimer.Stop();
+        playIcon.Kind = "play";
+    }
+
     static Border Chip(string text)
     {
         var b = new Border { Child = new TextBlock { Text = text }, Margin = new Thickness(0, 0, 6, 0) };
@@ -278,7 +377,7 @@ public sealed class GameScreen : UserControl
             coachCard.IsVisible = false;
             return;
         }
-        var state = new CoachState(canvas.Circuit, canvas.PlacingType, userToggles, testsStarted);
+        var state = new CoachState(canvas.Circuit, canvas.PlacingType, userToggles, testsStarted, canvas.TickCount);
         int before = coachIndex;
         while (coachIndex < coach.Length && coach[coachIndex].Done(state)) coachIndex++;
         if (coachIndex > before && !silent) Sound.Play(Sfx.UiSelect, 120);
@@ -557,7 +656,7 @@ public sealed class GameScreen : UserControl
                 coachDots,
             },
         };
-        var board = new Panel { Children = { canvas, coachCard } };
+        var board = new Panel { Children = { canvas, coachCard, BuildClockBar() } };
         Grid.SetRow(board, 2);
         g.Children.Add(board);
         return g;
@@ -581,6 +680,10 @@ public sealed class GameScreen : UserControl
         tablePanel.Child = new StackPanel
         {
             Children = { PanelHeader("Truth table", tableMeta), WithMargin(table, new Thickness(6, 10, 10, 10)) },
+        };
+        wavePanel.Child = new StackPanel
+        {
+            Children = { PanelHeader("Timing", waveMeta), WithMargin(wave, new Thickness(6, 10, 10, 12)) },
         };
 
         speedButton.Classes.Add("ghost");
@@ -622,6 +725,7 @@ public sealed class GameScreen : UserControl
                         resultPanel,
                         screenPanel,
                         tablePanel,
+                        wavePanel,
                     },
                 },
             },
@@ -688,8 +792,11 @@ public sealed class GameScreen : UserControl
         crumbSection.Text = level.Section;
         crumbLevel.Text = level.Title;
         resultPanel.IsVisible = false;
-        runButton.IsVisible = level.Spec is not null;
-        speedButton.IsVisible = level.Spec is not null;
+        StopClock();
+        runButton.IsVisible = level.HasTests;
+        speedButton.IsVisible = level.HasTests;
+        wavePanel.IsVisible = level.IsSequential;
+        seqGot = null;
         saveChipButton.IsVisible = workshop;
         chipsButton.IsVisible = workshop;
         screenPanel.IsVisible = level.Screen;
@@ -885,7 +992,8 @@ public sealed class GameScreen : UserControl
         }
         readBest.Text = save.Best.TryGetValue(current.Id, out var best) ? best.ToString() : "none";
 
-        if (current.Spec is null)
+        clockBar.IsVisible = current.IsSequential || canvas.HasMemory;
+        if (!current.HasTests)
         {
             readPass.Text = "no tests";
             canvas.ShowWanted = false;
@@ -902,8 +1010,25 @@ public sealed class GameScreen : UserControl
             }
             return;
         }
-        if (!running) revealed = 0;
-        ApplyReveal(Evaluate());
+        if (!running)
+        {
+            revealed = 0;
+            seqGot = null;
+        }
+        if (current.IsSequential) ApplySequenceReveal();
+        else ApplyReveal(Evaluate());
+    }
+
+    /// <summary>Timing diagram with results for the first <see cref="revealed"/> ticks.</summary>
+    void ApplySequenceReveal()
+    {
+        var seq = current.Sequence!;
+        int passed = seqGot is null ? 0 : Enumerable.Range(0, revealed).Count(t => seq.Expected[t].AsSpan().SequenceEqual(seqGot[t]));
+        readPass.Text = revealed == 0 ? "not run" : $"{passed}/{revealed}";
+        waveMeta.Text = revealed == 0 ? $"{seq.Ticks} ticks, not run yet" : $"{passed}/{revealed} ticks";
+        wave.Set(current.Inputs, current.Outputs, seq.Inputs, seq.Expected, seqGot);
+        wave.Revealed = revealed;
+        canvas.ShowWanted = false;
     }
 
     /// <summary>Shows results for the first <see cref="revealed"/> cases only.</summary>
@@ -958,6 +1083,7 @@ public sealed class GameScreen : UserControl
         canvas.Locked = on;
         runButton.IsEnabled = !on;
         clearButton.IsEnabled = !on;
+        clockBar.IsEnabled = !on;
     }
 
     void CancelRun()
@@ -973,7 +1099,12 @@ public sealed class GameScreen : UserControl
     /// </summary>
     async void RunTests()
     {
-        if (current.Spec is null || running) return;
+        if (!current.HasTests || running) return;
+        if (current.IsSequential)
+        {
+            RunSequence();
+            return;
+        }
         int id = ++runId;
         var run = Evaluate();
         var before = canvas.LiveInputs.ToArray();
@@ -1009,17 +1140,105 @@ public sealed class GameScreen : UserControl
             if (id != runId) return; // level changed or run cancelled
         }
         SetRunning(false);
+
+        Deliver(run.AllPass, run.Cycle, $"All {total} cases pass", () => canvas.SetInputs(before), () =>
+        {
+            // Leave the board on the first failing case so the player can trace it.
+            int r = Enumerable.Range(0, total).First(x => !run.Pass(x));
+            canvas.SetInputs(run.Inputs[r]);
+            ShowResult(false, $"{run.Passing} of {total} cases pass",
+                current.Screen
+                    ? "Mismatched pixels are outlined in red. The board now shows the first one:"
+                    : "The board now shows the first failing case:",
+                $"{Fmt(current.Inputs, run.Inputs[r])}\nwanted  {Fmt(current.Outputs, run.Expected[r])}\nyours   {Fmt(current.Outputs, run.Got[r])}");
+        });
+        ApplyReveal(run);
+    }
+
+    static string Fmt(string[] names, bool[] v) => string.Join("  ", names.Select((nm, k) => $"{nm}={(v[k] ? 1 : 0)}"));
+
+    /// <summary>
+    /// Clocked test: memory starts at zero, then each tick feeds that tick's inputs, reads the outputs
+    /// and advances the clock, all on the live board so the player sees the circuit work.
+    /// </summary>
+    async void RunSequence()
+    {
+        int id = ++runId;
+        var seq = current.Sequence!;
+        int total = seq.Ticks;
+        var before = canvas.LiveInputs.ToArray();
+        int Step() => save.Settings.RunSpeed switch
+        {
+            1 => 90,
+            2 => 0,
+            _ => 280,
+        };
+
+        StopClock();
+        SetRunning(true);
+        testsStarted = true;
+        AdvanceCoach();
+        canvas.PlacingType = null;
+        nextButton.IsVisible = false;
+        ShowResult(true, "Running the clock", $"Stepping your circuit through {total} ticks, starting with all memory at zero.");
+
+        canvas.ResetState();
+        seqGot = new bool[total][];
+        bool cycle = false;
+        for (int t = 0; t < total; t++)
+        {
+            canvas.SetInputs(seq.Inputs[t]);
+            seqGot[t] = canvas.LiveOutputs.ToArray();
+            cycle |= canvas.HasCycle;
+            revealed = t + 1;
+            int delay = Step();
+            if (delay > 0)
+            {
+                wave.LiveTick = t;
+                ApplySequenceReveal();
+                Sound.Play(seq.Expected[t].AsSpan().SequenceEqual(seqGot[t]) ? Sfx.CasePass : Sfx.CaseFail, 25);
+                await Task.Delay(delay);
+                if (id != runId) return; // level changed or run cancelled
+            }
+            canvas.Tick();
+        }
+        wave.LiveTick = -1;
+        SetRunning(false);
+
+        int passed = Enumerable.Range(0, total).Count(t => seq.Expected[t].AsSpan().SequenceEqual(seqGot[t]));
+        void Restore()
+        {
+            canvas.ResetState();
+            canvas.SetInputs(before);
+        }
+        Deliver(passed == total && !cycle, cycle, $"All {total} ticks match", Restore, () =>
+        {
+            int t = Enumerable.Range(0, total).First(x => !seq.Expected[x].AsSpan().SequenceEqual(seqGot[x]));
+            Restore();
+            ShowResult(false, $"{passed} of {total} ticks match",
+                "Wrong ticks are marked red in the timing diagram. The first one:",
+                $"tick {t}: {Fmt(current.Inputs, seq.Inputs[t])}\nwanted  {Fmt(current.Outputs, seq.Expected[t])}\nyours   {Fmt(current.Outputs, seqGot[t])}");
+        });
+        ApplySequenceReveal();
+    }
+
+    /// <summary>
+    /// The end of every test run: checks the budget, pays out and saves on success,
+    /// or explains what went wrong.
+    /// </summary>
+    void Deliver(bool allPass, bool cycle, string passHeading, Action restore, Action showFailure)
+    {
         int cost = Career.Cost(canvas.Circuit);
         bool overBudget = current.Kind == LevelKind.Contract && cost > current.Budget;
-        Sound.Play(run.AllPass && !overBudget ? Sfx.Pass : Sfx.Fail);
+        Sound.Play(allPass && !overBudget ? Sfx.Pass : Sfx.Fail);
 
-        if (run.AllPass && overBudget)
+        if (allPass && overBudget)
         {
-            canvas.SetInputs(before);
+            restore();
             ShowResult(false, "Over budget",
                 $"Every case passes, but the parts cost {cost} cr and {current.Client} only budgeted {current.Budget} cr. Use fewer or cheaper parts, then run the tests again.");
         }
-        else if (run.AllPass)
+        else if (allPass)
         {
             int creditsBefore = Career.Credits(save);
             bool firstClear = save.Completed.Add(current.Id);
@@ -1038,31 +1257,19 @@ public sealed class GameScreen : UserControl
                 : current.Id == "final"
                     ? $"A full RGB frame, rendered by a GPU you built from a single NAND gate. Built with {used} parts."
                     : $"Built with {used} parts.";
-            ShowResult(true, $"All {total} cases pass", body);
+            ShowResult(true, passHeading, body);
             nextButton.IsVisible = NextLesson() is not null;
-            canvas.SetInputs(before);
+            restore();
             BuildNav();
             readBest.Text = save.Best[current.Id].ToString();
             Passed?.Invoke(new LevelPassed(current, used, firstClear, creditsBefore, Career.Credits(save), cost, profit, previousProfit));
         }
-        else if (run.Cycle)
+        else if (cycle)
         {
-            canvas.SetInputs(before);
+            restore();
             ShowResult(false, "Signal loop",
-                "A trace feeds back into its own chain, so the output never settles. Remove that trace and run the tests again.");
+                "A trace feeds back into its own chain without passing through a memory part, so the output never settles. Remove that trace, or put a REG in the loop.");
         }
-        else
-        {
-            // Leave the board on the first failing case so the player can trace it.
-            int r = Enumerable.Range(0, total).First(x => !run.Pass(x));
-            canvas.SetInputs(run.Inputs[r]);
-            string Fmt(string[] names, bool[] v) => string.Join("  ", names.Select((nm, k) => $"{nm}={(v[k] ? 1 : 0)}"));
-            ShowResult(false, $"{run.Passing} of {total} cases pass",
-                current.Screen
-                    ? "Mismatched pixels are outlined in red. The board now shows the first one:"
-                    : "The board now shows the first failing case:",
-                $"{Fmt(current.Inputs, run.Inputs[r])}\nwanted  {Fmt(current.Outputs, run.Expected[r])}\nyours   {Fmt(current.Outputs, run.Got[r])}");
-        }
-        ApplyReveal(run);
+        else showFailure();
     }
 }

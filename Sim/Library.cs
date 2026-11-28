@@ -33,7 +33,34 @@ public static class Library
         new() { Name = "DIAG", Cost = 20,    Inputs = XY, Outputs = ["ON"], Eval = i => [Diag(i)], Category = ChipCategory.Shader },
         new() { Name = "FRAME", Cost = 20,   Inputs = XY, Outputs = ["ON"], Eval = i => [Frame(i)], Category = ChipCategory.Shader },
         new() { Name = "STRIPES", Cost = 20, Inputs = XY, Outputs = ["ON"], Eval = i => [Stripes(i)], Category = ChipCategory.Shader },
+        // Memory parts: their outputs are what they stored on the previous clock tick.
+        new() { Name = "REG", Cost = 5, Inputs = ["D"], Outputs = ["Q"], Category = ChipCategory.Memory,
+                StateBits = 1, Next = (i, s) => i[0] ? 1 : 0, Eval = _ => [false] },
+        new() { Name = "TOGGLE", Cost = 8, Inputs = ["T"], Outputs = ["Q"], Category = ChipCategory.Memory,
+                StateBits = 1, Next = (i, s) => s ^ (i[0] ? 1 : 0), Eval = _ => [false] },
+        new() { Name = "HOLD", Cost = 10, Inputs = ["D", "LOAD"], Outputs = ["Q"], Category = ChipCategory.Memory,
+                StateBits = 1, Next = (i, s) => i[1] ? (i[0] ? 1 : 0) : s, Eval = _ => [false] },
+        new() { Name = "COUNT2", Cost = 16, Inputs = ["EN"], Outputs = ["Q0", "Q1"], Category = ChipCategory.Memory,
+                StateBits = 2, Next = (i, s) => i[0] ? s + 1 : s, Eval = _ => [false, false] },
     }.ToDictionary(c => c.Name);
+
+    /// <summary>
+    /// Builds a clocked test from one 0/1 pattern per input and a reference model of the device:
+    /// given this tick's inputs and the current state, the model returns the outputs and the next state.
+    /// </summary>
+    static SequenceTest Seq(string[] patterns, Func<bool[], int, (bool[] Out, int Next)> model)
+    {
+        int ticks = patterns[0].Length;
+        var ins = new bool[ticks][];
+        var exp = new bool[ticks][];
+        int state = 0;
+        for (int t = 0; t < ticks; t++)
+        {
+            ins[t] = patterns.Select(p => p[t] == '1').ToArray();
+            (exp[t], state) = model(ins[t], state);
+        }
+        return new SequenceTest(ins, exp);
+    }
 
     static int N(bool[] i, int from, int count)
     {
@@ -72,6 +99,24 @@ public static class Library
         new() { Id = "eq3", Kind = LevelKind.Lesson, Title = "Comparator", Unlocks = "EQ3",
             Inputs = ["A0", "A1", "A2", "B0", "B1", "B2"], Outputs = ["EQ"], Spec = Chips["EQ3"].Eval,
             Description = "EQ is 1 when the 3-bit numbers A and B are equal.\n\nTwo bits are equal when they are NOT different. Finish this and the contract board opens." },
+
+        // ---------- Memory chapter: clocked circuits ----------
+        new() { Id = "m-delay", Kind = LevelKind.Lesson, Chapter = "Memory", Title = "Delay line",
+            Inputs = ["IN"], Outputs = ["OUT"],
+            Sequence = Seq(["0110100111010010"], (i, s) => ([s == 1], i[0] ? 1 : 0)),
+            Description = "Until now every circuit answered instantly. Real chips also remember.\n\nThis board runs on a clock. On every tick the logic settles, then each REG stores what's on its D input and shows it on Q until the next tick.\n\nMake OUT show what IN was one tick ago." },
+        new() { Id = "m-toggle", Kind = LevelKind.Lesson, Chapter = "Memory", Title = "Toggle", Unlocks = "TOGGLE",
+            Inputs = ["T"], Outputs = ["Q"],
+            Sequence = Seq(["1101001110110100"], (i, s) => ([s == 1], s ^ (i[0] ? 1 : 0))),
+            Description = "Q starts at 0. On every tick where T is 1, Q flips for the next tick. When T is 0 it keeps its value.\n\nHint: feed the REG's own output back into it, through a gate that flips it only when T is 1." },
+        new() { Id = "m-hold", Kind = LevelKind.Lesson, Chapter = "Memory", Title = "Hold", Unlocks = "HOLD",
+            Inputs = ["D", "LOAD"], Outputs = ["Q"],
+            Sequence = Seq(["1011001101011100", "1000100010010001"], (i, s) => ([s == 1], i[1] ? (i[0] ? 1 : 0) : s)),
+            Description = "A register that only listens when told to.\n\nOn a tick where LOAD is 1, store D. Otherwise keep the old value. Q shows what's stored.\n\nHint: a selector can choose between the old value and the new one." },
+        new() { Id = "m-count", Kind = LevelKind.Lesson, Chapter = "Memory", Title = "Counter", Unlocks = "COUNT2",
+            Inputs = ["EN"], Outputs = ["Q0", "Q1"],
+            Sequence = Seq(["1111011101111011"], (i, s) => ([(s & 1) == 1, (s & 2) == 2], i[0] ? (s + 1) & 3 : s)),
+            Description = "Count clock ticks. Q1 Q0 is a 2-bit number that goes up by one on every tick where EN is 1, wrapping from 3 back to 0.\n\nHint: two REGs hold the count. Adding 1 is a job for a half adder." },
 
         // ---------- Contracts: real devices for (fictional) clients ----------
         new() { Id = "fridge-door", Kind = LevelKind.Contract, Budget = 15, Title = "Fridge door module",
@@ -202,6 +247,33 @@ public static class Library
             Spec = i => [i[0] && i[1] && !i[2], i[2] && (i[0] || i[1])],
             Description = "Our vault needs two managers turning their keys at the same time.\n\nOPEN only when KEY_A and KEY_B are both turned and the TIMELOCK isn't active. If anyone turns a key while the time lock is active, send an ALERT to the security desk." },
 
+        // ---------- Clocked contracts (need the memory chapter) ----------
+        new() { Id = "press", Kind = LevelKind.Contract, Budget = 20, Title = "Press detector",
+            Client = "Porchlight", Contact = "Eli Hart, firmware", Payout = 460, MinCredits = 700, Requires = ["m-delay"],
+            Inputs = ["PRESS"], Outputs = ["PULSE"],
+            Sequence = Seq(["0111001101000111"], (i, s) => ([i[0] && s == 0], i[0] ? 1 : 0)),
+            Description = "Holding the doorbell button rings it over and over. We only want one ring per press.\n\nSend a PULSE on the tick the button goes from released to PRESSed, and only on that tick." },
+        new() { Id = "blinker", Kind = LevelKind.Contract, Budget = 24, Title = "Turn signal",
+            Client = "Northway Motors", Contact = "Ola Brandt, cabin electronics", Payout = 500, MinCredits = 700, Requires = ["m-toggle"],
+            Inputs = ["TURN"], Outputs = ["LAMP"],
+            Sequence = Seq(["0111111100111110"], (i, s) => ([s == 1], i[0] ? 1 - s : 0)),
+            Description = "The seatbelt chime was spot on. Now the indicator.\n\nWhile the TURN stalk is on, the LAMP blinks: on one tick, off the next, starting with off. When the stalk goes back, the lamp turns off and the next blink starts from off again." },
+        new() { Id = "turnstile", Kind = LevelKind.Contract, Budget = 30, Title = "Metro turnstile",
+            Client = "Metro Transit", Contact = "Dana Wiik, traffic systems", Payout = 520, MinCredits = 700, Requires = ["m-hold"],
+            Inputs = ["COIN", "PUSH"], Outputs = ["OPEN"],
+            Sequence = Seq(["0100001000100100", "0010010100110010"], (i, s) => ([s == 1], i[0] ? 1 : i[1] ? 0 : s)),
+            Description = "The classic.\n\nThe turnstile starts locked. A COIN unlocks it (OPEN from the next tick). Pushing through (PUSH) while it's open locks it again. Pushing a locked turnstile does nothing, and a coin always wins if both happen at once." },
+        new() { Id = "traffic", Kind = LevelKind.Contract, Budget = 50, Title = "Traffic light cycle",
+            Client = "Metro Transit", Contact = "Dana Wiik, traffic systems", Payout = 650, MinCredits = 1400, Requires = ["m-count"],
+            Inputs = ["RUN"], Outputs = ["GREEN", "AMBER", "RED"],
+            Sequence = Seq(["1111111101111111"], (i, s) => ([s == 0, s is 1 or 3, s is 2 or 3], i[0] ? (s + 1) & 3 : s)),
+            Description = "A four-phase traffic light: GREEN, then AMBER, then RED, then RED and AMBER together, then back to GREEN.\n\nThe light moves to the next phase on every tick while RUN is on, and stays put while it's off. It starts on GREEN." },
+        new() { Id = "credit", Kind = LevelKind.Contract, Budget = 50, Title = "Coin credit",
+            Client = "CoinOp Vending", Contact = "Sal Moreno, owner", Payout = 620, MinCredits = 1400, Requires = ["m-count"],
+            Inputs = ["COIN"], Outputs = ["VEND"],
+            Sequence = Seq(["0101101100111010"], (i, s) => ([i[0] && s == 2], i[0] ? (s == 2 ? 0 : s + 1) : s)),
+            Description = "The coin counter was a hit. The new machines take one coin at a time.\n\nCount the coins as they come in. On the tick the third coin arrives, VEND, and start counting from zero again." },
+
         // Lumen Games hires you for graphics work: the shader jobs.
         new() { Id = "checker", Kind = LevelKind.Contract, Budget = 20, Story = true, Title = "Splash screen", Screen = true, Unlocks = "CHECKER",
             Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 600, MinCredits = 1400,
@@ -249,9 +321,15 @@ public static class Library
     public static List<string> Available(Level level, ISet<string> completed)
     {
         var list = new List<string> { "NAND" };
+        // Memory parts come with the memory chapter and are then usable in contracts and the sandbox
+        // (not in the basics lessons, and not in the workshop, whose chips are plain truth tables).
+        bool memory = Career.TutorialDone(completed) &&
+            (level.Kind == LevelKind.Lesson && level.Chapter == "Memory" || level.Kind is LevelKind.Contract or LevelKind.Sandbox);
+        if (memory) list.Add("REG");
         foreach (var l in Levels)
             if (l.Unlocks is { } u && completed.Contains(l.Id) && u != level.Unlocks)
                 list.Add(u);
+        if (!memory) list.RemoveAll(p => Chips[p].IsStateful);
         return list;
     }
 

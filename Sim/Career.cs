@@ -26,7 +26,9 @@ public static class Career
 
     public static Level ById(string id) => Library.Levels.First(l => l.Id == id);
 
-    public static bool TutorialDone(ISet<string> completed) => Lessons.All(l => completed.Contains(l.Id));
+    /// <summary>The basics chapter is the tutorial: finishing it opens contracts, the workshop and the memory chapter.</summary>
+    public static bool TutorialDone(ISet<string> completed) =>
+        Lessons.Where(l => l.Chapter == "Basics").All(l => completed.Contains(l.Id));
 
     public static int Credits(SaveGame save) => save.Earnings.Values.Sum();
 
@@ -50,7 +52,8 @@ public static class Career
 
     /// <summary>A board job the player's rank allows (tutorial done, enough credits).</summary>
     static bool Eligible(Level c, SaveGame save) =>
-        TutorialDone(save.Completed) && Credits(save) >= c.MinCredits && !save.Completed.Contains(c.Id);
+        TutorialDone(save.Completed) && Credits(save) >= c.MinCredits && !save.Completed.Contains(c.Id)
+        && c.Requires.All(save.Completed.Contains);
 
     /// <summary>Drops offers that are done or no longer valid, then fills empty slots with random eligible jobs.</summary>
     public static void RefillBoard(SaveGame save, string? exclude = null)
@@ -111,9 +114,10 @@ public static class Career
     public static Level NextUp(SaveGame save)
     {
         var completed = save.Completed;
-        return Lessons.FirstOrDefault(l => !completed.Contains(l.Id))
+        return Lessons.FirstOrDefault(l => l.Chapter == "Basics" && !completed.Contains(l.Id))
             ?? (FeaturedStory(completed) is { } s && IsUnlocked(s, save) ? s : null)
             ?? Offers(save).FirstOrDefault()
+            ?? Lessons.FirstOrDefault(l => !completed.Contains(l.Id))
             ?? Library.Levels.First(l => l.IsSandbox);
     }
 }

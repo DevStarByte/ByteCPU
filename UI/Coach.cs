@@ -3,7 +3,7 @@ using ByteGPU.Sim;
 namespace ByteGPU.UI;
 
 /// <summary>What the coach can see of the player's progress on the board.</summary>
-public sealed record CoachState(CircuitData Circuit, string? Placing, int Toggles, bool TestsStarted)
+public sealed record CoachState(CircuitData Circuit, string? Placing, int Toggles, bool TestsStarted, int Ticks = 0)
 {
     public bool Has(string type) => Circuit.Nodes.Any(n => n.Type == type);
 
@@ -35,6 +35,13 @@ public static class Coaching
             new("New part: NOT. A NAND followed by a NOT gives you AND. Place one of each.", s => s.Has("NAND") && s.Has("NOT")),
             new("Wire A and B into the NAND, the NAND into the NOT, and the NOT into OUT.", s => s.OutWired),
             new("Run tests when you're ready.", s => s.TestsStarted),
+        ],
+        "m-delay" =>
+        [
+            new("New part: REG, a 1-bit memory. Place one from the parts bar.", s => s.Has("REG")),
+            new("Wire IN to the REG's d input, and its q output to OUT.", s => s.OutWired && s.Circuit.Nodes.Any(n => n.Type == "REG" && s.InputWired(n, 0))),
+            new("Use the clock controls on the board: flip IN, then press Step. OUT catches up one tick later.", s => s.Ticks >= 2),
+            new("Run tests. The timing diagram on the right shows every tick.", s => s.TestsStarted),
         ],
         "fridge-door" =>
         [

@@ -244,7 +244,7 @@ public sealed class MainWindow : Window
         if (r.Level.Kind == LevelKind.Lesson)
         {
             // Lessons are cleared in order, so the first clear that completes the set ends the tutorial.
-            bool finished = r.FirstClear && Career.TutorialDone(save.Completed);
+            bool finished = r.FirstClear && r.Level.Chapter == "Basics" && Career.TutorialDone(save.Completed);
             PushOverlay(Overlays.LessonComplete(r, finished,
                 next: () =>
                 {

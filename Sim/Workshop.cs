@@ -90,6 +90,8 @@ public static class Workshop
     /// <summary>Saves a chip from its workshop board, then rebuilds every chip that depends on it.</summary>
     public static string? Save(SaveGame save, Level level, CircuitData board)
     {
+        if (board.Nodes.Any(n => !n.IsIO && Library.Chips.TryGetValue(n.Type, out var s) && s.IsStateful))
+            return "Chips can't contain memory parts yet. Remove the REG, TOGGLE, HOLD and COUNT2 parts before saving.";
         var (table, cost, uses, cycle) = Compile(board, level);
         if (cycle) return "A trace loops back into its own chain. Remove it before saving.";
 

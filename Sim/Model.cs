@@ -43,7 +43,7 @@ public sealed class CircuitData
     public int PartCount => Nodes.Count(n => !n.IsIO);
 }
 
-public enum ChipCategory { Gate, Arithmetic, Routing, Shader, Custom }
+public enum ChipCategory { Gate, Arithmetic, Routing, Shader, Custom, Memory }
 
 /// <summary>A component type: its pins and its logic.</summary>
 public sealed class ChipSpec
@@ -57,9 +57,26 @@ public sealed class ChipSpec
     public bool IsGate { get; init; }
     /// <summary>Price per part in contracts, in credits.</summary>
     public int Cost { get; init; }
+
+    /// <summary>
+    /// Memory parts: how many bits of state they keep and how the state changes on each clock tick.
+    /// Their outputs are the state bits, so a loop through a memory part is allowed.
+    /// </summary>
+    public int StateBits { get; init; }
+    public Func<bool[], int, int>? Next { get; init; }
+    public bool IsStateful => Next is not null;
 }
 
 public enum LevelKind { Lesson, Contract, Sandbox, Workshop }
+
+/// <summary>
+/// A clocked test: the inputs for each tick and the outputs a correct circuit shows on each tick
+/// (read after the logic settles, before memory stores the new values). State starts at zero.
+/// </summary>
+public sealed record SequenceTest(bool[][] Inputs, bool[][] Expected)
+{
+    public int Ticks => Inputs.Length;
+}
 
 public sealed class Level
 {
@@ -88,6 +105,13 @@ public sealed class Level
     public int Budget { get; init; }
     /// <summary>Contracts: part of the fixed storyline (always offered in order) rather than the random board.</summary>
     public bool Story { get; init; }
+    /// <summary>Clocked levels are tested tick by tick instead of with a truth table.</summary>
+    public SequenceTest? Sequence { get; init; }
+    /// <summary>Lessons: "Basics" (the tutorial that opens the contract board) or a later chapter.</summary>
+    public string Chapter { get; init; } = "Basics";
+
+    public bool IsSequential => Sequence is not null;
+    public bool HasTests => Spec is not null || Sequence is not null;
 
     /// <summary>Sidebar group the level is listed under.</summary>
     public string Section => Kind switch

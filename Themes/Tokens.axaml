@@ -46,9 +46,11 @@
 
 
   <!-- ByteGPU: chip categories and signal levels on the board.
-       Gates use Trace, arithmetic uses Signal, routing/compare uses Warning, shader chips use Pulse, player-made chips use CustomPart. -->
+       Gates use Trace, arithmetic uses Signal, routing/compare uses Warning, shader chips use Pulse, player-made chips use CustomPart, memory parts use MemoryPart. -->
   <Color x:Key="PulseColor">#A78BFA</Color>
   <Color x:Key="CustomPartColor">#F472B6</Color>
+  <Color x:Key="MemoryPartColor">#FB923C</Color>
+  <SolidColorBrush x:Key="MemoryPart" Color="{StaticResource MemoryPartColor}" />
   <SolidColorBrush x:Key="CustomPart" Color="{StaticResource CustomPartColor}" />
   <Color x:Key="WireLowColor">#2A3B4F</Color>
   <Color x:Key="WireGlowColor">#3300E5FF</Color>

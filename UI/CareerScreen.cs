@@ -96,13 +96,19 @@ public sealed class CareerScreen : UserControl
             statusIcon.Kind = "layers";
             statusLabel.Text = "Lessons";
             statusValue.Text = $"{done}/{lessons.Count}";
-            var cards = Section(null);
+            WrapPanel? cards = null;
+            string? chapter = null;
             for (int i = 0; i < lessons.Count; i++)
             {
+                if (lessons[i].Chapter != chapter)
+                {
+                    chapter = lessons[i].Chapter;
+                    cards = Section(chapter == "Basics" ? "Basics" : $"{chapter} (after the basics)");
+                }
                 var card = LessonCard(lessons[i], i);
                 if (card.IsEnabled) fallback ??= card;
                 if (card.IsEnabled && !save.Completed.Contains(lessons[i].Id)) focus ??= card;
-                cards.Children.Add(card);
+                cards!.Children.Add(card);
             }
         }
         else

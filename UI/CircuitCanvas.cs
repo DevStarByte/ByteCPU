@@ -166,6 +166,8 @@ public sealed class CircuitCanvas : Control
         Circuit = circuit;
         LiveInputs = new bool[level.Inputs.Length];
         liveOutputs = [];
+        State = [];
+        TickCount = 0;
         placingType = null;
         hoverNode = null;
         hoverWire = null;
@@ -332,9 +334,38 @@ public sealed class CircuitCanvas : Control
         Changed();
     }
 
+    // ---------- clock ----------
+
+    /// <summary>What each memory part currently stores, by node id.</summary>
+    public Dictionary<int, int> State { get; private set; } = [];
+    public int TickCount { get; private set; }
+    public bool[] LiveOutputs => liveOutputs;
+    public event Action? Ticked;
+
+    public bool HasMemory => Circuit.Nodes.Any(n => !n.IsIO && Library.Chips.TryGetValue(n.Type, out var s) && s.IsStateful);
+
+    /// <summary>Advance the clock: every memory part stores its inputs.</summary>
+    public void Tick()
+    {
+        if (live is null) return;
+        State = live.NextState();
+        TickCount++;
+        Recompute();
+        Ticked?.Invoke();
+    }
+
+    /// <summary>Clear all memory back to zero.</summary>
+    public void ResetState()
+    {
+        State = [];
+        TickCount = 0;
+        Recompute();
+        Ticked?.Invoke();
+    }
+
     public void Recompute()
     {
-        live = new Evaluator(Circuit, Level);
+        live = new Evaluator(Circuit, Level, State);
         var previous = liveOutputs;
         liveOutputs = live.Run(LiveInputs, evaluateAll: true);
         PlayOutputChange(previous, liveOutputs);

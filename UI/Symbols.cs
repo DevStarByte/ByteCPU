@@ -77,6 +77,13 @@ public static class Symbols
                 {
                     if (spec.Category == ChipCategory.Shader) ShaderPreview(ctx, spec, b, pen);
                     else if (spec.Category == ChipCategory.Custom) Package(ctx, b, pen, fill);
+                    else if (spec.Category == ChipCategory.Memory) FlipFlop(ctx, b, pen, fill, type switch
+                    {
+                        "TOGGLE" => "T",
+                        "HOLD" => "H",
+                        "COUNT2" => "+1",
+                        _ => "D",
+                    });
                 }
                 break;
         }
@@ -140,6 +147,24 @@ public static class Symbols
         c.LineTo(b.BottomLeft);
         c.EndFigure(true);
         return g;
+    }
+
+    /// <summary>A flip-flop block: the clock input marked with the usual triangle on its left edge.</summary>
+    static void FlipFlop(DrawingContext ctx, Rect b, IPen pen, IBrush? fill, string mark)
+    {
+        ctx.DrawRectangle(fill, pen, b);
+        var clock = new StreamGeometry();
+        using (var g = clock.Open())
+        {
+            g.BeginFigure(new Point(b.X, b.Bottom - 15), false);
+            g.LineTo(new Point(b.X + 8, b.Bottom - 10));
+            g.LineTo(new Point(b.X, b.Bottom - 5));
+            g.EndFigure(false);
+        }
+        ctx.DrawGeometry(null, pen, clock);
+        var t = new FormattedText(mark, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(Tokens.Display, FontStyle.Normal, FontWeight.Bold), b.Height * 0.42, pen.Brush);
+        ctx.DrawText(t, new Point(b.Center.X - t.Width / 2 + 2, b.Y + b.Height * 0.12));
     }
 
     /// <summary>A generic IC package: body with an orientation notch and pin stubs on both sides.</summary>

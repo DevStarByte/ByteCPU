@@ -12,6 +12,8 @@ public sealed class GameSettings
     /// <summary>Test playback: 0 normal, 1 fast, 2 instant.</summary>
     public int RunSpeed { get; set; }
     public bool Fullscreen { get; set; }
+    /// <summary>Look for new versions in the background and download them.</summary>
+    public bool AutoUpdate { get; set; } = true;
 }
 
 public sealed class SaveGame

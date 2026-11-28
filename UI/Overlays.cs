@@ -122,6 +122,21 @@ public static class Overlays
         };
 
         var fullscreen = Toggle(s.Fullscreen, v => s.Fullscreen = v);
+        var autoUpdate = Toggle(s.AutoUpdate, v => s.AutoUpdate = v);
+
+        var updateStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = Updater.Status.Length > 0 ? Updater.Status : $"You're on version {Updater.CurrentVersion}." };
+        updateStatus.Classes.Add("muted");
+        updateStatus.Classes.Add("small");
+        var checkNow = new Button { Content = "Check now" };
+        checkNow.Click += async (_, _) =>
+        {
+            checkNow.IsEnabled = false;
+            await Updater.CheckAsync();
+            checkNow.IsEnabled = true;
+        };
+        void OnUpdate() => Dispatcher.UIThread.Post(() => updateStatus.Text = Updater.Status);
+        Updater.Changed += OnUpdate;
+        updateStatus.DetachedFromVisualTree += (_, _) => Updater.Changed -= OnUpdate;
 
         var doneButton = new Button { Content = "Done", HorizontalAlignment = HorizontalAlignment.Right };
         doneButton.Classes.Add("primary");
@@ -134,6 +149,9 @@ public static class Overlays
             Row("Signal animation", "Dots flowing along live wires", flow),
             Row("Test playback", "How fast a test run steps through cases", speed),
             Row("Fullscreen", "F11 also toggles it", fullscreen),
+            Row("Updates", "Download new versions in the background", autoUpdate),
+            Row($"Version {Updater.CurrentVersion}", null, checkNow),
+            updateStatus,
             doneButton);
         return new Overlay(card, () => sound.Focus());
     }

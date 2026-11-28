@@ -17,6 +17,21 @@ Built with C#, .NET 11 and [Avalonia](https://avaloniaui.net).
 
 Test results only appear once you run the tests. The run plays every input combination through your board while signals flow along the wires.
 
+## Install
+
+Download the latest version from [Releases](https://github.com/DevStarByte/ByteGPU/releases/latest):
+
+| System | File |
+| --- | --- |
+| Windows | `ByteGPU-win-x64-Setup.exe` |
+| macOS (Apple Silicon) | `ByteGPU-osx-arm64-Setup.pkg` |
+| macOS (Intel) | `ByteGPU-osx-x64-Setup.pkg` |
+| Linux | `ByteGPU-linux-x64.AppImage` |
+
+Installed copies update themselves: new versions download in the background and install when you choose **Restart to update** on the main menu. You can turn this off in Settings.
+
+The installers aren't code-signed yet. On macOS, right-click the installer and choose **Open** the first time; on Windows, choose **More info → Run anyway** if SmartScreen warns you.
+
 ## Build and run
 
 You need the [.NET 11 SDK](https://dotnet.microsoft.com/download).

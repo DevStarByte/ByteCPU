@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
-# Publishes ByteGPU for one runtime and packs it for release.
+# Publishes ByteGPU for one runtime and builds its installer and update packages with Velopack.
 #   usage: package.sh <rid> <version> <out-dir>
 #   rids:  win-x64 | linux-x64 | osx-x64 | osx-arm64
+#
+# Output per platform (in <out-dir>), named after the runtime so all platforms share one release:
+#   Windows  ByteGPU-win-x64-Setup.exe          installer (per-user, Start menu + desktop shortcut)
+#            ByteGPU-win-x64-Portable.zip       no-install copy that still updates itself
+#   macOS    ByteGPU-osx-*-Setup.pkg            installer
+#            ByteGPU-osx-*-Portable.zip         ByteGPU.app in a zip
+#   Linux    ByteGPU-linux-x64.AppImage         single-file app (needs squashfs-tools to build)
+#   all      ByteGPU-<version>-<rid>-full.nupkg, releases.<rid>.json, assets.<rid>.json
+#            (what the in-game updater downloads)
+#
+# Windows and Linux packages can be built on Linux; macOS packages must be built on macOS.
 set -euo pipefail
 
 rid="$1"
@@ -13,48 +24,32 @@ trap 'rm -rf "$work"' EXIT
 
 # Self-contained: players don't need .NET installed.
 dotnet publish "$root/ByteGPU.csproj" -c Release -r "$rid" --self-contained true \
-  -p:Version="$version" -p:DebugType=none -o "$work/ByteGPU"
+  -p:Version="$version" -p:DebugType=none -o "$work/app"
+cp "$root/README.md" "$root/LICENSE.md" "$root/THIRD_PARTY_NOTICES.md" "$work/app/"
 
-docs=("$root/README.md" "$root/LICENSE.md" "$root/THIRD_PARTY_NOTICES.md")
+common=(
+  --packId ByteGPU
+  --packVersion "$version"
+  --packDir "$work/app"
+  --packTitle ByteGPU
+  --packAuthors DevStarByte
+  --outputDir "$out"
+  --runtime "$rid"
+  --delta None
+)
 
 case "$rid" in
   win-*)
-    name="ByteGPU-$version-windows-${rid#win-}"
-    cp "${docs[@]}" "$work/ByteGPU/"
-    (cd "$work" && mv ByteGPU "$name" && zip -qr "$out/$name.zip" "$name")
+    vpk "[win]" pack "${common[@]}" --channel "$rid" \
+      --mainExe ByteGPU.exe --icon "$root/Assets/Icons/bytegpu.ico"
     ;;
   linux-*)
-    name="ByteGPU-$version-linux-${rid#linux-}"
-    cp "${docs[@]}" "$work/ByteGPU/"
-    chmod +x "$work/ByteGPU/ByteGPU"
-    (cd "$work" && mv ByteGPU "$name" && tar -czf "$out/$name.tar.gz" "$name")
+    vpk pack "${common[@]}" --channel "$rid" \
+      --mainExe ByteGPU --icon "$root/Assets/Icons/bytegpu.png" --categories Game
     ;;
   osx-*)
-    # A minimal .app bundle so ByteGPU opens like any other Mac app.
-    name="ByteGPU-$version-macos-${rid#osx-}"
-    app="$work/$name/ByteGPU.app/Contents"
-    mkdir -p "$app/MacOS"
-    cp -R "$work/ByteGPU/." "$app/MacOS/"
-    chmod +x "$app/MacOS/ByteGPU"
-    cat > "$app/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleName</key><string>ByteGPU</string>
-  <key>CFBundleDisplayName</key><string>ByteGPU</string>
-  <key>CFBundleIdentifier</key><string>com.devstarbyte.bytegpu</string>
-  <key>CFBundleExecutable</key><string>ByteGPU</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>$version</string>
-  <key>CFBundleVersion</key><string>$version</string>
-  <key>LSMinimumSystemVersion</key><string>12.0</string>
-  <key>NSHighResolutionCapable</key><true/>
-</dict>
-</plist>
-PLIST
-    cp "${docs[@]}" "$work/$name/"
-    (cd "$work" && zip -qry "$out/$name.zip" "$name")
+    vpk pack "${common[@]}" --channel "$rid" \
+      --mainExe ByteGPU --icon "$root/Assets/Icons/bytegpu.icns" --bundleId com.devstarbyte.bytegpu
     ;;
   *)
     echo "unknown runtime: $rid" >&2
@@ -62,4 +57,4 @@ PLIST
     ;;
 esac
 
-echo "packed $name"
+echo "packed $rid $version"

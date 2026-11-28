@@ -34,6 +34,7 @@ public sealed class MainWindow : Window
     public MainWindow(string? startLevel = null)
     {
         Title = "ByteGPU";
+        Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://ByteGPU/Assets/Icons/bytegpu.png")));
         Width = 1440;
         Height = 900;
         MinWidth = 1100;
@@ -46,12 +47,26 @@ public sealed class MainWindow : Window
         Achievements.Evaluate(save, notify: false); // grant what older saves already earned, without pop-ups
         save.Save();
         Achievements.Unlocked += ShowToast;
+        Updater.Changed += () => Dispatcher.UIThread.Post(() =>
+        {
+            if (Updater.ReadyVersion is not { } v || announcedUpdate) return;
+            announcedUpdate = true;
+            ShowNotice("download", "Update ready", $"Version {v} is downloaded. Choose Restart to update on the main menu.", "Update");
+            if (currentScreen == title) title.Show();
+        });
+        if (save.Settings.AutoUpdate)
+            DispatcherTimer.RunOnce(() => _ = Updater.CheckAsync(), TimeSpan.FromSeconds(3));
 
         title = new TitleScreen(save);
         career = new CareerScreen(save);
         game = new GameScreen(save);
 
         title.ContinueChosen += () => Play(Career.NextUp(save));
+        title.UpdateChosen += () =>
+        {
+            save.Save();
+            Updater.RestartToUpdate();
+        };
         title.TutorialChosen += () => ShowCareer(CareerScreen.Mode.Tutorial);
         title.ContractsChosen += () => ShowCareer(CareerScreen.Mode.Contracts);
         title.WorkshopChosen += () => ShowCareer(CareerScreen.Mode.Workshop);
@@ -276,17 +291,21 @@ public sealed class MainWindow : Window
         }
     }
 
-    /// <summary>"Achievement unlocked" pop-up in the top-right corner; it fades away after a few seconds.</summary>
-    void ShowToast(Achievement a)
+    bool announcedUpdate;
+
+    void ShowToast(Achievement a) => ShowNotice(a.Icon, a.Title, a.Description, "Achievement unlocked", Sfx.Achievement);
+
+    /// <summary>A pop-up card in the top-right corner; it fades away after a few seconds.</summary>
+    void ShowNotice(string iconKind, string heading, string body, string kicker, Sfx? sound = null)
     {
-        var icon = new Icon { Kind = a.Icon, Size = 22, Foreground = Tokens.Accent, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+        var icon = new Icon { Kind = iconKind, Size = 22, Foreground = Tokens.Accent, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
                               Margin = new Thickness(0, 2, 14, 0), Effect = (Avalonia.Media.IEffect?)Application.Current!.FindResource("GlowAccent") };
-        var title = new TextBlock { Text = a.Title };
+        var title = new TextBlock { Text = heading };
         title.Classes.Add("heading");
-        var desc = new TextBlock { Text = a.Description, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var desc = new TextBlock { Text = body, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         desc.Classes.Add("muted");
         desc.Classes.Add("small");
-        var text = new StackPanel { Spacing = 2, Children = { GameScreen.Meta("Achievement unlocked"), title, desc } };
+        var text = new StackPanel { Spacing = 2, Children = { GameScreen.Meta(kicker), title, desc } };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
         row.Children.Add(icon);
         Grid.SetColumn(text, 1);
@@ -302,7 +321,7 @@ public sealed class MainWindow : Window
         };
         card.Classes.Add("key");
         toasts.Children.Add(card);
-        Sound.Play(Sfx.Achievement);
+        if (sound is { } sfx) Sound.Play(sfx);
         Dispatcher.UIThread.Post(() => card.Opacity = 1, DispatcherPriority.Render);
         DispatcherTimer.RunOnce(() => card.Opacity = 0, TimeSpan.FromSeconds(4.5));
         DispatcherTimer.RunOnce(() => toasts.Children.Remove(card), TimeSpan.FromSeconds(5));

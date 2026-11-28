@@ -8,6 +8,26 @@ namespace ByteGPU;
 
 public sealed partial class App : Application
 {
+    /// <summary>Developer aid: renders the app icon (the logo on a dark tile) to a PNG.</summary>
+    static void RenderIcon(string path, int size)
+    {
+        var tile = new Avalonia.Controls.Border
+        {
+            Width = size,
+            Height = size,
+            Background = Tokens.BgBase,
+            BorderBrush = Tokens.BorderStrong,
+            BorderThickness = new Thickness(Math.Max(1, size / 64.0)),
+            CornerRadius = new CornerRadius(size * 0.22),
+            Child = new LogoMark { Width = size * 0.66, Height = size * 0.66 },
+        };
+        tile.Measure(new Size(size, size));
+        tile.Arrange(new Rect(0, 0, size, size));
+        using var bmp = new RenderTargetBitmap(new PixelSize(size, size));
+        bmp.Render(tile);
+        bmp.Save(path);
+    }
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -17,6 +37,12 @@ public sealed partial class App : Application
             var args = desktop.Args ?? [];
             string? Arg(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
 
+            if (Arg("--render-icon") is { } iconPath)
+            {
+                RenderIcon(iconPath, int.TryParse(Arg("--size"), out var px) ? px : 512);
+                desktop.Shutdown();
+                return;
+            }
             Sound.Init();
             var window = new MainWindow(Arg("--level"));
             desktop.MainWindow = window;

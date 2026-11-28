@@ -23,6 +23,7 @@ public sealed class TitleScreen : UserControl
     readonly StackPanel content;
     int demoStep;
 
+    public event Action? UpdateChosen;
     public event Action? ContinueChosen, TutorialChosen, ContractsChosen, WorkshopChosen, AchievementsChosen, SandboxChosen, HowToChosen, SettingsChosen, QuitChosen;
 
     public TitleScreen(SaveGame save)
@@ -106,6 +107,8 @@ public sealed class TitleScreen : UserControl
     public void Show()
     {
         menu.Children.Clear();
+        if (Updater.ReadyVersion is { } ready)
+            menu.Add("Restart to update", () => UpdateChosen?.Invoke(), $"version {ready}");
         var done = save.Completed;
         var next = Career.NextUp(save);
         bool tutorialDone = Career.TutorialDone(done);
@@ -144,7 +147,7 @@ public sealed class TitleScreen : UserControl
         menu.Add("Quit", () => QuitChosen?.Invoke());
 
         progress.Text = $"{lessonsDone}/{lessonCount} lessons";
-        careerText.Text = $"{Career.RankFor(credits).Title}, {credits} cr";
+        careerText.Text = $"{Career.RankFor(credits).Title}, {credits} cr    v{Updater.CurrentVersion}";
 
         demoTimer.Start();
         content.Opacity = 0;

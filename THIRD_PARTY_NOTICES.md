@@ -17,6 +17,7 @@ ByteGPU's own code and content are licensed under the [PolyForm Strict License 1
 | Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent | MIT |
 | Avalonia.Fonts.Inter (includes the Inter font, SIL Open Font License 1.1) | MIT |
 | Silk.NET.OpenAL | MIT |
+| Velopack (installer and auto-updater) | MIT |
 | Silk.NET.OpenAL.Soft.Native (OpenAL Soft) | GNU LGPL 2.1 |
 
 ### OpenAL Soft

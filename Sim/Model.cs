@@ -9,6 +9,9 @@ public sealed class Node
     public int Index { get; set; }
     public double X { get; set; }
     public double Y { get; set; }
+    /// <summary>Player-picked color tag for the part's body, 0 for the default. Same palette as <see cref="Wire.Color"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Color { get; set; }
 
     public bool IsIO => Type is "IN" or "OUT";
 }

@@ -162,6 +162,15 @@ public sealed class CircuitCanvas : Control
         (IPen)new Pen(new SolidColorBrush(c, 0.2), 8, lineJoin: PenLineJoin.Round))).ToArray();
     static (IPen Low, IPen High, IPen Glow)? WireTag(int color) =>
         color >= 1 && color <= WireTagPens.Length ? WireTagPens[color - 1] : null;
+    /// <summary>Body fill, border and hover border for each part color tag.</summary>
+    static readonly (IBrush Fill, IPen Border, IPen Hover)[] PartTagStyles = Tokens.WireTags.Select(c => (
+        (IBrush)new SolidColorBrush(Blend(((ISolidColorBrush)Tokens.BgPanel).Color, c, 0.18)),
+        (IPen)new Pen(new SolidColorBrush(c, 0.7), 1),
+        (IPen)new Pen(new SolidColorBrush(c), 1.5))).ToArray();
+    static Color Blend(Color a, Color b, double t) => Color.FromRgb(
+        (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+    static (IBrush Fill, IPen Border, IPen Hover)? PartTag(int color) =>
+        color >= 1 && color <= PartTagStyles.Length ? PartTagStyles[color - 1] : null;
     static readonly IPen WireDraftPen = new Pen(Tokens.AccentHover, 1.5, new DashStyle([4, 3], 0));
     static readonly Typeface DisplayBold = new(Tokens.Display, FontStyle.Normal, FontWeight.Bold);
     static readonly Typeface DisplaySemi = new(Tokens.Display, FontStyle.Normal, FontWeight.SemiBold);
@@ -300,7 +309,7 @@ public sealed class CircuitCanvas : Control
         var ids = parts.Select(n => n.Id).ToHashSet();
         return new CircuitData
         {
-            Nodes = parts.Select(n => new Node { Id = n.Id, Type = n.Type, X = n.X, Y = n.Y }).ToList(),
+            Nodes = parts.Select(n => new Node { Id = n.Id, Type = n.Type, X = n.X, Y = n.Y, Color = n.Color }).ToList(),
             Wires = Circuit.Wires.Where(w => ids.Contains(w.FromNode) && ids.Contains(w.ToNode))
                 .Select(w => new Wire { FromNode = w.FromNode, FromPin = w.FromPin, ToNode = w.ToNode, ToPin = w.ToPin, Color = w.Color }).ToList(),
         };
@@ -349,6 +358,7 @@ public sealed class CircuitCanvas : Control
         foreach (var n in nodes)
         {
             var added = Circuit.Add(n.Type, SnapTo(origin.X + n.X - minX), SnapTo(origin.Y + n.Y - minY));
+            added.Color = n.Color;
             map[n.Id] = added.Id;
             selected.Add(added.Id);
         }
@@ -973,6 +983,10 @@ public sealed class CircuitCanvas : Control
                 CycleColor(hoverWire);
                 e.Handled = true;
                 break;
+            case Key.C when !Locked && !shift && hoverNode is { IsIO: false } part:
+                CycleColor(part);
+                e.Handled = true;
+                break;
             case Key.Escape when selected.Count > 0:
                 selected.Clear();
                 InvalidateVisual();
@@ -1024,6 +1038,19 @@ public sealed class CircuitCanvas : Control
         Record();
         foreach (var x in Circuit.Wires)
             if (x.FromNode == w.FromNode && x.FromPin == w.FromPin) x.Color = next;
+        Sound.Play(Sfx.UiMove);
+        InvalidateVisual();
+        LayoutChanged?.Invoke();
+    }
+
+    /// <summary>Steps a part's body color. Over a selected part, every selected part takes the same new color.</summary>
+    void CycleColor(Node n)
+    {
+        int next = (n.Color + 1) % (Tokens.WireTags.Length + 1);
+        Record();
+        if (selected.Contains(n.Id))
+            foreach (var p in SelectedParts) p.Color = next;
+        else n.Color = next;
         Sound.Play(Sfx.UiMove);
         InvalidateVisual();
         LayoutChanged?.Invoke();
@@ -1093,7 +1120,7 @@ public sealed class CircuitCanvas : Control
                 ? "Click more pins to connect this wire to them. Let go of Ctrl to finish."
                 : PlacingType is not null
                 ? paletteOver ? $"Release to drop {PlacingType}." : $"Click to place {PlacingType}. Hold Shift to place several. Right-click or Esc cancels."
-                : "Drag pin to pin to wire (hold Ctrl to keep wiring). Drag empty space to select. Right-click removes, right-drag pans. C over a wire colors it. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a note to edit it.";
+                : "Drag pin to pin to wire (hold Ctrl to keep wiring). Drag empty space to select. Right-click removes, right-drag pans. C over a wire or part colors it. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a note to edit it.";
             var ht = Text(hint, UiFace, 11.5, Tokens.TextMuted);
             ctx.DrawText(ht, new Point(16, bounds.Height - ht.Height - 12));
         }
@@ -1180,7 +1207,10 @@ public sealed class CircuitCanvas : Control
     {
         var spec = Library.Chips[n.Type];
         var cat = Tokens.Category(spec.Category);
-        ctx.DrawGeometry(Tokens.BgPanel, hover ? DieHover : DieBorder, Tokens.Chamfer(r, 8));
+        var tag = PartTag(n.Color);
+        var body = Tokens.Chamfer(r, 8);
+        var fill = tag?.Fill ?? Tokens.BgPanel;
+        ctx.DrawGeometry(fill, hover ? tag?.Hover ?? DieHover : tag?.Border ?? DieBorder, body);
 
         // Header: category bar, name, and the live output bits.
         ctx.FillRectangle(cat, new Rect(r.X + 10, r.Y + 6, 2, HeaderH - 8));
@@ -1212,7 +1242,7 @@ public sealed class CircuitCanvas : Control
             ctx.DrawLine(outPen, so, new Point(o.X - 5, so.Y));
             if (Math.Abs(so.Y - o.Y) > 0.5) ctx.DrawLine(outPen, new Point(o.X - 5, so.Y), new Point(o.X - 5, o.Y));
         }
-        Symbols.Draw(ctx, n.Type, sym, symPen, Tokens.BgPanel);
+        Symbols.Draw(ctx, n.Type, sym, symPen, fill);
 
         // Pin names: above the lead for gates (schematic style), beside the pad for blocks.
         for (int i = 0; i < spec.Inputs.Length; i++)

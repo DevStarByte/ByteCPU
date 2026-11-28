@@ -26,7 +26,7 @@ public static class ShareCode
         var payload = new Payload
         {
             Level = level.Id,
-            Nodes = board.Nodes.Select(n => new Node { Id = n.Id, Type = n.Type, Index = n.Index, X = n.X, Y = n.Y }).ToList(),
+            Nodes = board.Nodes.Select(n => new Node { Id = n.Id, Type = n.Type, Index = n.Index, X = n.X, Y = n.Y, Color = n.Color }).ToList(),
             Wires = board.Wires.ToList(),
             Chips = UsedChips(board, save),
             Notes = board.Notes.ToList(),

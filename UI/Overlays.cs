@@ -178,7 +178,7 @@ public static class Overlays
         ("Ctrl + C / X / V", "Copy, cut and paste parts"),
         ("Ctrl + D", "Duplicate the selection"),
         ("Delete", "Remove the selected parts"),
-        ("C over a wire", "Cycle the wire's color"),
+        ("C over a wire / part", "Cycle its color (over a selected part: all selected)"),
         ("Share buttons", "Copy a board as a code, or import one"),
         ("Pencil button", "Add a note; double-click a note to edit it"),
         ("Shift + click", "Place several of the same part"),

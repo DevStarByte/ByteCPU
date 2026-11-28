@@ -47,7 +47,7 @@ public static class Achievements
         new("under-budget", "Thrifty", "Deliver a contract using at most half of its parts budget.", "banknote"),
         new("back-for-more", "Back for more", "Rebuild a delivered contract more cheaply and earn the difference.", "history"),
         new("pure-nand", "NAND purist", "Deliver a contract built from nothing but NAND gates.", "gem", Hidden: true),
-        new("nand-scholar", "Universal gate", "Finish every lesson of the basics tutorial using nothing but NAND gates.", "gem",
+        new("nand-scholar", "Madness", "Finish every lesson of the basics tutorial using nothing but NAND gates.", "gem",
             s => NandBasics(s) == Basics.Count(), s => (NandBasics(s), Basics.Count())),
         new("first-try", "Measure twice", "Deliver a contract on your first test run.", "target"),
         new("refactor", "Refactor", "Beat your own best part count on a level you've already solved.", "history"),

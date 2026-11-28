@@ -38,6 +38,8 @@ public sealed class SaveGame
     public Dictionary<string, DateTime> Achievements { get; set; } = [];
     /// <summary>Counters some achievements track (clock ticks, undos).</summary>
     public Dictionary<string, int> Stats { get; set; } = [];
+    /// <summary>Levels solved at least once with nothing but NAND gates.</summary>
+    public HashSet<string> NandOnly { get; set; } = [];
 
     /// <summary>
     /// Where the save lives. On Windows this must not be %LocalAppData%\ByteGPU: that's the Velopack

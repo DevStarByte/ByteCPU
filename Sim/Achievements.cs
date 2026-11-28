@@ -15,6 +15,8 @@ public static class Achievements
     static int Delivered(SaveGame s) => Career.Contracts.Count(c => s.Completed.Contains(c.Id));
     static int Stat(SaveGame s, string key) => s.Stats.TryGetValue(key, out var v) ? v : 0;
     static bool Done(SaveGame s, params string[] ids) => ids.All(s.Completed.Contains);
+    static IEnumerable<Level> Basics => Career.Lessons.Where(l => l.Chapter == "Basics");
+    static int NandBasics(SaveGame s) => Basics.Count(l => s.NandOnly.Contains(l.Id));
     static Achievement Rank(string id, int index) => new(id, Career.Ranks[index].Title, $"Reach the rank {Career.Ranks[index].Title}.", "crown",
         s => Career.Credits(s) >= Career.Ranks[index].Credits,
         s => (Math.Min(Career.Credits(s), Career.Ranks[index].Credits), Career.Ranks[index].Credits));
@@ -45,15 +47,24 @@ public static class Achievements
         new("under-budget", "Thrifty", "Deliver a contract using at most half of its parts budget.", "banknote"),
         new("back-for-more", "Back for more", "Rebuild a delivered contract more cheaply and earn the difference.", "history"),
         new("pure-nand", "NAND purist", "Deliver a contract built from nothing but NAND gates.", "gem", Hidden: true),
+        new("nand-scholar", "Universal gate", "Finish every lesson of the basics tutorial using nothing but NAND gates.", "gem",
+            s => NandBasics(s) == Basics.Count(), s => (NandBasics(s), Basics.Count())),
+        new("first-try", "Measure twice", "Deliver a contract on your first test run.", "target"),
+        new("refactor", "Refactor", "Beat your own best part count on a level you've already solved.", "history"),
+        new("night-shift", "Night shift", "Deliver a contract between midnight and 5 a.m.", "clock", Hidden: true),
 
         // The workshop and the tools
         new("inventor", "Inventor", "Save your first custom chip.", "boxes", s => s.CustomChips.Count >= 1),
+        new("chip-collector", "Chip collector", "Save 5 custom chips.", "boxes", s => s.CustomChips.Count >= 5,
+            s => (Math.Min(s.CustomChips.Count, 5), 5)),
         new("chipception", "Chip off the old block", "Save a custom chip that contains another custom chip.", "boxes"),
         new("total-recall", "Total recall", "Save a custom chip with memory inside.", "clock"),
         new("pass-it-on", "Pass it on", "Copy a board as a share code.", "share-2"),
         new("borrowed", "Borrowed brilliance", "Import a board from a share code.", "download"),
         new("margin-notes", "Margin notes", "Write a note on a board.", "pencil"),
         new("clockwork", "Clockwork", "Run the clock for 100 ticks.", "timer", s => Stat(s, "ticks") >= 100, s => (Math.Min(Stat(s, "ticks"), 100), 100)),
+        new("overclocked", "Overclocked", "Run the clock for 1,000 ticks.", "timer", s => Stat(s, "ticks") >= 1000,
+            s => (Math.Min(Stat(s, "ticks"), 1000), 1000)),
         new("second-thoughts", "Second thoughts", "Undo 25 times.", "undo-2", s => Stat(s, "undos") >= 25, s => (Math.Min(Stat(s, "undos"), 25), 25), Hidden: true),
     ];
 

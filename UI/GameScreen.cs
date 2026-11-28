@@ -88,6 +88,8 @@ public sealed class GameScreen : UserControl
     CoachStep[]? coach;
     int coachIndex, userToggles;
     bool testsStarted;
+    /// <summary>A test run on this level has failed since it was opened (for "Measure twice").</summary>
+    bool failedRun;
     readonly Button runButton = IconButton("play", "Run tests", "primary");
     readonly Button clearButton = IconButton("trash-2", "Clear board", "danger");
     /// <summary>Cycles test playback speed; also works mid-run (Skip jumps to the result).</summary>
@@ -880,6 +882,7 @@ public sealed class GameScreen : UserControl
     {
         CancelRun();
         current = level;
+        failedRun = false;
         if (!save.Circuits.TryGetValue(level.Id, out var circuit) || !Library.IsValid(circuit, level))
         {
             // Editing a saved chip with no draft yet: start from the board it was saved from.
@@ -1493,7 +1496,11 @@ public sealed class GameScreen : UserControl
             // Fill free board slots: after the last lesson this opens the board, after a delivery it replaces the job.
             Career.RefillBoard(save);
             int used = canvas.Circuit.PartCount;
-            if (!save.Best.TryGetValue(current.Id, out var best) || used < best) save.Best[current.Id] = used;
+            bool beatOwnBest = save.Best.TryGetValue(current.Id, out var best) && used < best;
+            if (!save.Best.ContainsKey(current.Id) || beatOwnBest) save.Best[current.Id] = used;
+            var parts = canvas.Circuit.Nodes.Where(n => !n.IsIO).ToList();
+            bool nandOnly = parts.All(n => n.Type == "NAND");
+            if (nandOnly) save.NandOnly.Add(current.Id);
             save.Save();
 
             string body = current.Unlocks is { } u
@@ -1509,12 +1516,14 @@ public sealed class GameScreen : UserControl
             Passed?.Invoke(new LevelPassed(current, used, firstClear, creditsBefore, Career.Credits(save), cost, profit, previousProfit));
 
             Achievements.Evaluate(save);
+            if (beatOwnBest) Achievements.Unlock(save, "refactor");
             if (current.Kind == LevelKind.Contract)
             {
+                if (!failedRun) Achievements.Unlock(save, "first-try");
+                if (DateTime.Now.Hour < 5) Achievements.Unlock(save, "night-shift");
                 if (cost * 2 <= current.Budget) Achievements.Unlock(save, "under-budget");
                 if (previousProfit is { } before && profit > before) Achievements.Unlock(save, "back-for-more");
-                var parts = canvas.Circuit.Nodes.Where(n => !n.IsIO).ToList();
-                if (parts.Count > 0 && parts.All(n => n.Type == "NAND")) Achievements.Unlock(save, "pure-nand");
+                if (parts.Count > 0 && nandOnly) Achievements.Unlock(save, "pure-nand");
             }
         }
         else if (cycle)
@@ -1524,5 +1533,6 @@ public sealed class GameScreen : UserControl
                 "A trace feeds back into its own chain without passing through a memory part, so the output never settles. Remove that trace, or put a REG in the loop.");
         }
         else showFailure();
+        if (!allPass || overBudget) failedRun = true;
     }
 }

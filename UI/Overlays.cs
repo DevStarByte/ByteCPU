@@ -197,6 +197,7 @@ public static class Overlays
             Children =
             {
                 Key("Pin to pin", "Drag to connect a wire"),
+                Key("Ctrl + drop on a pin", "Connect and keep the wire for more pins"),
                 Key("Click input", "Flip it between 0 and 1"),
                 Key("Right-click", "Remove a part or wire"),
                 Key("Drag empty space", "Select parts (Shift adds to the selection)"),

@@ -135,6 +135,8 @@ public sealed class CircuitCanvas : Control
     Point pressScreen, mouseScreen, mouseWorld;
     bool moved;
     PinRef wireStart;
+    /// <summary>A wire was dropped on a pin with Ctrl held: it stays on the cursor for more connections until Ctrl is let go.</summary>
+    bool wireHeld;
     Node? hoverNode;
     Wire? hoverWire;
     PinRef? hoverPin;
@@ -182,6 +184,7 @@ public sealed class CircuitCanvas : Control
         hoverWire = null;
         hoverPin = null;
         drag = DragMode.None;
+        wireHeld = false;
         selected.Clear();
         undo.Clear();
         redo.Clear();
@@ -658,6 +661,18 @@ public sealed class CircuitCanvas : Control
         moved = false;
         var props = pt.Properties;
 
+        if (wireHeld)
+        {
+            // A held wire: clicking a pin connects it too (and keeps holding while Ctrl is down); any other click lets go.
+            if (props.IsLeftButtonPressed && HitPin(mouseWorld) is { } target)
+            {
+                Connect(wireStart, target);
+                if (!IsCtrl(e.KeyModifiers)) EndHeldWire();
+            }
+            else EndHeldWire();
+            return;
+        }
+
         if (props.IsRightButtonPressed)
         {
             if (PlacingType is not null) { PlacingType = null; return; }
@@ -785,6 +800,8 @@ public sealed class CircuitCanvas : Control
         mouseScreen = pos;
         mouseWorld = ToWorld(pos);
         if (Dist(pos, pressScreen) > 3) moved = true;
+        // Ctrl let go while focus was elsewhere: stop holding the wire.
+        if (wireHeld && !IsCtrl(e.KeyModifiers)) EndHeldWire();
 
         switch (drag)
         {
@@ -827,8 +844,20 @@ public sealed class CircuitCanvas : Control
     {
         switch (drag)
         {
+            case DragMode.Wire when wireHeld:
+                return; // keep holding the wire
             case DragMode.Wire:
-                if (HitPin(mouseWorld) is { } end) Connect(wireStart, end);
+                if (HitPin(mouseWorld) is { } end)
+                {
+                    Connect(wireStart, end);
+                    if (IsCtrl(e.KeyModifiers))
+                    {
+                        wireHeld = true;
+                        e.Pointer.Capture(null);
+                        InvalidateVisual();
+                        return;
+                    }
+                }
                 break;
             case DragMode.Note:
                 if (moved && pendingMoveSnapshot is not null)
@@ -879,13 +908,29 @@ public sealed class CircuitCanvas : Control
         e.Handled = true;
     }
 
+    /// <summary>Ctrl on Windows/Linux, Cmd on macOS.</summary>
+    static bool IsCtrl(KeyModifiers m) => m.HasFlag(KeyModifiers.Control) || m.HasFlag(KeyModifiers.Meta);
+
+    void EndHeldWire()
+    {
+        wireHeld = false;
+        drag = DragMode.None;
+        InvalidateVisual();
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        base.OnKeyUp(e);
+        if (wireHeld && e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LWin or Key.RWin) EndHeldWire();
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        // Ctrl on Windows/Linux, Cmd on macOS.
-        bool cmd = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        bool cmd = IsCtrl(e.KeyModifiers);
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if (cmd)
         {
+            if (wireHeld && e.Key is not (Key.LeftCtrl or Key.RightCtrl or Key.LWin or Key.RWin)) EndHeldWire();
             switch (e.Key)
             {
                 case Key.Z when shift: Redo(); break;
@@ -907,6 +952,7 @@ public sealed class CircuitCanvas : Control
             case Key.Escape when PlacingType is not null || drag != DragMode.None:
                 PlacingType = null;
                 drag = DragMode.None;
+                wireHeld = false;
                 e.Handled = true;
                 break;
             case Key.Delete or Key.Back when !Locked:
@@ -1016,9 +1062,11 @@ public sealed class CircuitCanvas : Control
 
         if (ShowHints)
         {
-            string hint = PlacingType is not null
+            string hint = wireHeld
+                ? "Click more pins to connect this wire to them. Let go of Ctrl to finish."
+                : PlacingType is not null
                 ? paletteOver ? $"Release to drop {PlacingType}." : $"Click to place {PlacingType}. Hold Shift to place several. Right-click or Esc cancels."
-                : "Drag pin to pin to wire. Drag empty space to select. Right-click removes, right-drag pans. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a note to edit it.";
+                : "Drag pin to pin to wire (hold Ctrl to keep wiring). Drag empty space to select. Right-click removes, right-drag pans. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a note to edit it.";
             var ht = Text(hint, UiFace, 11.5, Tokens.TextMuted);
             ctx.DrawText(ht, new Point(16, bounds.Height - ht.Height - 12));
         }

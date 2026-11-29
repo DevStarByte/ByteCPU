@@ -96,8 +96,8 @@ static partial class De_
         ["Milestones for your progress and for clever or frugal builds, a few of them secret. See them all from the main menu."] =
             "Meilensteine für deinen Fortschritt und für clevere oder sparsame Bauten, ein paar davon geheim. Alle findest du im Hauptmenü.",
         ["Shaders"] = "Shader",
-        ["For shader jobs your circuit runs once for every pixel of an 8×8 screen, given that pixel's X and Y. That is exactly what a GPU does, millions of times per frame."] =
-            "Bei Shader-Aufträgen läuft deine Schaltung einmal für jedes Pixel eines 8×8-Bildschirms und bekommt dessen X und Y. Genau das macht eine GPU, millionenfach pro Frame.",
+        ["In the Graphics chapter and on shader jobs your circuit runs once for every pixel of an 8×8 screen, given that pixel's X and Y. That is exactly what a GPU does, millions of times per frame."] =
+            "Im Kapitel „Grafik“ und bei Shader-Aufträgen läuft deine Schaltung einmal für jedes Pixel eines 8×8-Bildschirms und bekommt dessen X und Y. Genau das macht eine GPU, millionenfach pro Frame.",
         ["Contracts"] = "Aufträge",
         ["Once the tutorial is done, clients post jobs on the contract board: fridges, coffee machines, lifts, game consoles. Delivered contracts pay credits, and credits raise your rank so bigger clients will hire you."] =
             "Nach dem Tutorial stellen Kunden Aufträge auf die Auftragstafel: Kühlschränke, Kaffeemaschinen, Aufzüge, Spielkonsolen. Abgelieferte Aufträge bringen Credits, und Credits heben deinen Rang, damit dich größere Kunden engagieren.",

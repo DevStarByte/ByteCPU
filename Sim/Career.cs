@@ -83,8 +83,12 @@ public static class Career
         RefillBoard(save, exclude: c.Id);
     }
 
-    /// <summary>The next storyline job (shown as featured, even while still locked).</summary>
-    public static Level? FeaturedStory(ISet<string> completed) => Story.FirstOrDefault(l => !completed.Contains(l.Id));
+    /// <summary>
+    /// Storyline jobs the player can take right now, at most one per client (each story is a chain).
+    /// Locked ones are never recommended.
+    /// </summary>
+    public static IEnumerable<Level> FeaturedStories(SaveGame save) =>
+        Story.Where(l => !save.Completed.Contains(l.Id) && IsUnlocked(l, save)).DistinctBy(l => l.Client);
 
     public static IEnumerable<Level> Offers(SaveGame save) => save.Board.Select(ById);
 
@@ -98,9 +102,12 @@ public static class Career
             case LevelKind.Workshop:
                 return true;
             case LevelKind.Lesson:
-                var lessons = Lessons.ToList();
-                int i = lessons.IndexOf(level);
-                return i == 0 || completed.Contains(lessons[i - 1].Id);
+                // Lessons go in order within a chapter; the later chapters (Memory, Graphics) each open
+                // once the basics are done, so they can be played in either order.
+                var chapter = Lessons.Where(l => l.Chapter == level.Chapter).ToList();
+                int i = chapter.IndexOf(level);
+                if (i > 0) return completed.Contains(chapter[i - 1].Id);
+                return level.Chapter == "Basics" || TutorialDone(completed);
             default:
                 if (completed.Contains(level.Id)) return true;
                 if (!TutorialDone(completed) || Credits(save) < level.MinCredits) return false;
@@ -112,7 +119,10 @@ public static class Career
     public static string LockReason(Level level, SaveGame save)
     {
         var completed = save.Completed;
-        if (level.Kind == LevelKind.Lesson) return Loc.T("Finish the previous lesson first.");
+        if (level.Kind == LevelKind.Lesson)
+            return level.Chapter != "Basics" && level == Lessons.First(l => l.Chapter == level.Chapter)
+                ? Loc.T("Finish the basics first.")
+                : Loc.T("Finish the previous lesson first.");
         if (!TutorialDone(completed)) return Loc.T("Finish the tutorial to open the contract board.");
         if (Credits(save) < level.MinCredits) return Loc.F("Requires the rank {0}.", Loc.T(RankFor(level.MinCredits).Title));
         var missing = level.Requires.Where(r => !completed.Contains(r)).Select(r => Loc.T(ById(r).Title)).ToList();
@@ -124,7 +134,7 @@ public static class Career
     {
         var completed = save.Completed;
         return Lessons.FirstOrDefault(l => l.Chapter == "Basics" && !completed.Contains(l.Id))
-            ?? (FeaturedStory(completed) is { } s && IsUnlocked(s, save) ? s : null)
+            ?? FeaturedStories(save).FirstOrDefault()
             ?? Offers(save).FirstOrDefault()
             ?? Lessons.FirstOrDefault(l => !completed.Contains(l.Id))
             ?? Library.Levels.First(l => l.IsSandbox);

@@ -146,5 +146,9 @@ static partial class De_
         ["Not quite. Have another look and try again."] = "Nicht ganz. Schau noch mal genau hin und versuch es erneut.",
         ["Start building"] = "Losbauen",
         ["Next question"] = "Nächste Frage",
+        ["Painter"] = "Maler",
+        ["Finish the Graphics chapter."] = "Schließe das Kapitel „Grafik“ ab.",
+        ["Production run"] = "Serienstart",
+        ["Finish every job for Bitsy Robotics."] = "Erledige jeden Auftrag für Bitsy Robotics.",
     };
 }

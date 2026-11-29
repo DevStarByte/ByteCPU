@@ -20,6 +20,8 @@ public sealed class ScreenView : Control
     public int Reveal { get; set; } = 64;
     /// <summary>Row index (x + 8y + 64·frame) the board's live inputs point at.</summary>
     public int LivePixel { get; set; } = -1;
+    /// <summary>Draw only the target (the lesson guide's preview), not "your GPU" next to it.</summary>
+    public bool TargetOnly { get; init; }
 
     int frames = 1, frame;
     /// <summary>Number of animation frames (1 for a still image).</summary>
@@ -97,12 +99,14 @@ public sealed class ScreenView : Control
         base.OnDetachedFromVisualTree(e);
     }
 
-    double Cell => Math.Clamp((Bounds.Width - Gap) / 16, 10, 22);
+    double Cell => CellFor(Bounds.Width);
+
+    double CellFor(double width) => TargetOnly ? Math.Clamp((width - 4) / 8, 10, 22) : Math.Clamp((width - Gap) / 16, 10, 22);
 
     protected override Size MeasureOverride(Size available)
     {
         double w = double.IsInfinity(available.Width) ? 320 : available.Width;
-        double cell = Math.Clamp((w - Gap) / 16, 10, 22);
+        double cell = CellFor(w);
         return new Size(w, TitleH + cell * 8 + 4);
     }
 
@@ -112,7 +116,7 @@ public sealed class ScreenView : Control
         double cell = Cell, size = cell * 8;
         string title = frames > 1 ? Loc.F("Target  frame {0}", frame) : Loc.T("Target");
         DrawScreen(ctx, new Point(0, TitleH), cell, Target, null, int.MaxValue, title);
-        DrawScreen(ctx, new Point(size + Gap, TitleH), cell, Got, Target, Reveal, Loc.T("Your GPU"));
+        if (!TargetOnly) DrawScreen(ctx, new Point(size + Gap, TitleH), cell, Got, Target, Reveal, Loc.T("Your GPU"));
     }
 
     void DrawScreen(DrawingContext ctx, Point o, double cell, bool[][]? px, bool[][]? compare, int reveal, string title)

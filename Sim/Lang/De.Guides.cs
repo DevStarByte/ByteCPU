@@ -334,5 +334,115 @@ static partial class De_
         ["{0} is a basic part with nothing to look inside."] = "{0} ist ein Grundbauteil, in das man nicht hineinschauen kann.",
         ["REG is a basic part, but this is how you could build one from 9 NANDs and the clock: two latches in a row, a master-slave flip-flop."] =
             "REG ist ein Grundbauteil, aber so könntest du eins aus 9 NANDs und dem Takt bauen: zwei Latches hintereinander, ein Master-Slave-Flipflop.",
+
+        // ---- Lock reasons ----
+        ["Finish the basics first."] = "Schließ zuerst die Grundlagen ab.",
+
+        // ---- Graphics: g-top ----
+        ["How a GPU draws"] = "Wie eine GPU zeichnet",
+        ["A screen is a grid of pixels. This one is 8 pixels wide and 8 tall, 64 in all. A GPU, a graphics chip, draws a picture by deciding for every single pixel whether it lights up."] =
+            "Ein Bildschirm ist ein Raster aus Pixeln. Dieser ist 8 Pixel breit und 8 hoch, 64 insgesamt. Eine GPU, ein Grafikchip, zeichnet ein Bild, indem sie für jedes einzelne Pixel entscheidet, ob es leuchtet.",
+        ["It does that with a small circuit called a shader. The same shader runs once for every pixel, and its inputs say which pixel it's working on: X counts columns from 0 on the left to 7 on the right, Y counts rows from 0 at the top to 7 at the bottom."] =
+            "Das macht sie mit einer kleinen Schaltung, dem Shader. Derselbe Shader läuft einmal für jedes Pixel, und seine Eingänge sagen ihm, um welches Pixel es gerade geht: X zählt die Spalten von 0 links bis 7 rechts, Y die Zeilen von 0 oben bis 7 unten.",
+        ["X and Y are 3-bit numbers, so each arrives on three wires: X0 is worth 1, X1 is worth 2 and X2 is worth 4. The pixel at X = 5, Y = 2 gets X2 X1 X0 = 1 0 1 and Y2 Y1 Y0 = 0 1 0."] =
+            "X und Y sind 3-Bit-Zahlen, jede kommt also über drei Leitungen: X0 zählt 1, X1 zählt 2 und X2 zählt 4. Das Pixel bei X = 5, Y = 2 bekommt X2 X1 X0 = 1 0 1 und Y2 Y1 Y0 = 0 1 0.",
+        ["Whatever the shader puts on ON lights that pixel. Run the tests and your picture builds up pixel by pixel, next to the target."] =
+            "Was der Shader auf ON legt, lässt das Pixel leuchten. Starte die Tests, und dein Bild baut sich Pixel für Pixel neben dem Zielbild auf.",
+        ["Y2 is 1 on the bottom four rows (Y is 4 to 7) and 0 on the top four."] =
+            "Y2 ist in den unteren vier Zeilen 1 (Y ist 4 bis 7) und in den oberen vier 0.",
+        ["Flip the inputs on the board by hand and watch the screen: the outlined pixel is the one those inputs stand for."] =
+            "Schalte die Eingänge auf dem Board von Hand um und schau auf den Bildschirm: Das umrandete Pixel ist das, für das diese Eingänge stehen.",
+        ["One part is enough."] = "Ein Bauteil reicht.",
+        ["Which pixels have X2 = 1?"] = "Welche Pixel haben X2 = 1?",
+        ["The left half"] = "Die linke Hälfte",
+        ["The right half"] = "Die rechte Hälfte",
+        ["Every other column"] = "Jede zweite Spalte",
+        ["X2 is worth 4, so it's 1 for X = 4, 5, 6 and 7: the right half."] =
+            "X2 zählt 4, ist also 1 für X = 4, 5, 6 und 7: die rechte Hälfte.",
+        ["How many times does the shader run to draw one picture?"] = "Wie oft läuft der Shader, um ein Bild zu zeichnen?",
+        ["Once"] = "Einmal",
+        ["8 times"] = "8-mal",
+        ["64 times"] = "64-mal",
+        ["Once for every pixel, and the screen has 8 × 8 = 64."] = "Einmal für jedes Pixel, und der Bildschirm hat 8 × 8 = 64.",
+
+        // ---- g-corner ----
+        ["Combining X and Y"] = "X und Y kombinieren",
+        ["One bit of X picks out a band of columns, and one bit of Y a band of rows. Combine them with gates and you can pick out a region."] =
+            "Ein Bit von X wählt einen Streifen aus Spalten aus, ein Bit von Y einen Streifen aus Zeilen. Kombinierst du sie mit Gattern, kannst du eine Fläche auswählen.",
+        ["AND keeps only the pixels where both bands cross. OR lights every pixel in either band."] =
+            "AND behält nur die Pixel, wo sich beide Streifen kreuzen. OR lässt jedes Pixel in einem der beiden Streifen leuchten.",
+        ["The top-left square is where X is less than 4 and Y is less than 4, so X2 is 0 and Y2 is 0."] =
+            "Das Quadrat oben links ist dort, wo X kleiner als 4 und Y kleiner als 4 ist, also X2 = 0 und Y2 = 0.",
+        ["\"X2 is 0 and Y2 is 0\" is the same as \"neither X2 nor Y2 is 1\"."] =
+            "„X2 ist 0 und Y2 ist 0“ ist dasselbe wie „weder X2 noch Y2 ist 1“.",
+        ["You've built a gate for exactly that."] = "Genau dafür hast du ein Gatter gebaut.",
+        ["Which pixels does X2 OR Y2 light?"] = "Welche Pixel lässt X2 OR Y2 leuchten?",
+        ["Only the bottom-right square"] = "Nur das Quadrat unten rechts",
+        ["Everything except the top-left square"] = "Alles außer dem Quadrat oben links",
+        ["Only the top-left square"] = "Nur das Quadrat oben links",
+        ["OR lights a pixel when either bit is 1. Only where both are 0, in the top-left square, does it stay dark."] =
+            "OR lässt ein Pixel leuchten, wenn eines der Bits 1 ist. Nur wo beide 0 sind, im Quadrat oben links, bleibt es dunkel.",
+        ["Is the pixel at X = 2, Y = 6 inside the top-left square?"] = "Liegt das Pixel bei X = 2, Y = 6 im Quadrat oben links?",
+        ["Yes"] = "Ja",
+        ["No"] = "Nein",
+        ["Y = 6 is 4 or more, so the pixel is in the bottom half."] = "Y = 6 ist 4 oder mehr, das Pixel liegt also in der unteren Hälfte.",
+
+        // ---- g-quads ----
+        ["Patterns from bits"] = "Muster aus Bits",
+        ["XOR is 1 when its inputs differ. On a screen that draws a checkerboard: X2 XOR Y2 lights the quarters where left-or-right and top-or-bottom disagree."] =
+            "XOR ist 1, wenn sich seine Eingänge unterscheiden. Auf einem Bildschirm ergibt das ein Schachbrett: X2 XOR Y2 lässt die Viertel leuchten, in denen links/rechts und oben/unten nicht zusammenpassen.",
+        ["The bit you pick sets the size of the squares. X2 changes every 4 pixels, X1 every 2 and X0 on every pixel."] =
+            "Welches Bit du nimmst, bestimmt die Größe der Felder. X2 wechselt alle 4 Pixel, X1 alle 2 und X0 bei jedem Pixel.",
+        ["One gate does it."] = "Ein Gatter reicht.",
+        ["Compare your screen with the target after a run: wrong pixels get a red outline."] =
+            "Vergleiche deinen Bildschirm nach einem Durchlauf mit dem Zielbild: Falsche Pixel bekommen einen roten Rahmen.",
+        ["How often does X1 change, going from left to right?"] = "Wie oft wechselt X1 von links nach rechts?",
+        ["Every pixel"] = "Bei jedem Pixel",
+        ["Every 2 pixels"] = "Alle 2 Pixel",
+        ["Every 4 pixels"] = "Alle 4 Pixel",
+        ["X1 is worth 2, so across the screen it goes 0 0 1 1 0 0 1 1."] = "X1 zählt 2, über den Bildschirm geht es also 0 0 1 1 0 0 1 1.",
+        ["Which shader draws a checkerboard of single pixels?"] = "Welcher Shader zeichnet ein Schachbrett aus einzelnen Pixeln?",
+        ["X0 and Y0 change on every pixel, so their XOR does too."] = "X0 und Y0 wechseln bei jedem Pixel, also auch ihr XOR.",
+
+        // ---- g-color ----
+        ["Red, green and blue"] = "Rot, Grün und Blau",
+        ["Every pixel on a real screen is three tiny lights: red, green and blue. Mixing them makes every other colour."] =
+            "Jedes Pixel auf einem echten Bildschirm besteht aus drei winzigen Lichtern: Rot, Grün und Blau. Gemischt ergeben sie alle anderen Farben.",
+        ["This shader has three outputs, R, G and B, one for each light. Here each light is simply on or off, which gives 8 colours: black, red, green, blue, their mixes and white."] =
+            "Dieser Shader hat drei Ausgänge, R, G und B, einen für jedes Licht. Hier ist jedes Licht einfach an oder aus, das ergibt 8 Farben: Schwarz, Rot, Grün, Blau, ihre Mischungen und Weiß.",
+        ["Red and green make yellow, red and blue make magenta, green and blue make cyan, and all three make white."] =
+            "Rot und Grün ergeben Gelb, Rot und Blau Magenta, Grün und Blau Cyan, und alle drei zusammen Weiß.",
+        ["Each output is its own little shader. Wire them up one at a time and watch the picture change."] =
+            "Jeder Ausgang ist ein eigener kleiner Shader. Verdrahte sie nacheinander und sieh zu, wie sich das Bild verändert.",
+        ["You've built all three in this chapter already."] = "Alle drei hast du in diesem Kapitel schon gebaut.",
+        ["R = 1, G = 1 and B = 0. What colour is the pixel?"] = "R = 1, G = 1 und B = 0. Welche Farbe hat das Pixel?",
+        ["Yellow"] = "Gelb",
+        ["White"] = "Weiß",
+        ["Magenta"] = "Magenta",
+        ["Red"] = "Rot",
+        ["Green"] = "Grün",
+        ["Red and green light together look yellow."] = "Rotes und grünes Licht zusammen sehen gelb aus.",
+        ["What colour does the top-right quarter get in this lesson?"] = "Welche Farbe bekommt das obere rechte Viertel in dieser Lektion?",
+        ["It's in the top half (R) and the right half (G), but not in the corner square (B). Red and green make yellow."] =
+            "Es liegt in der oberen Hälfte (R) und in der rechten Hälfte (G), aber nicht im Eckquadrat (B). Rot und Grün ergeben Gelb.",
+
+        // ---- checker (splash screen) ----
+        ["Your first real picture"] = "Dein erstes echtes Bild",
+        ["Lumen Games is building a game console and needs a graphics chip. Before they hire anyone, they ask for a test piece: the boot screen, a checkerboard of 2×2 squares."] =
+            "Lumen Games baut eine Spielkonsole und braucht einen Grafikchip. Bevor sie jemanden einstellen, wollen sie ein Probestück: den Startbildschirm, ein Schachbrett aus 2×2-Feldern.",
+        ["It's the quarters pattern again, only smaller. Pick the bits that change every 2 pixels."] =
+            "Das ist wieder das Viertel-Muster, nur kleiner. Nimm die Bits, die alle 2 Pixel wechseln.",
+        ["Finish it and your shader becomes a part, CHECKER. Lumen Games will send you more graphics work once you're a senior engineer."] =
+            "Schaffst du es, wird dein Shader zum Bauteil CHECKER. Lumen Games schickt dir weitere Grafikaufträge, sobald du Senior-Ingenieur bist.",
+        ["X1 and Y1 change every 2 pixels."] = "X1 und Y1 wechseln alle 2 Pixel.",
+        ["One gate, just like the quarters."] = "Ein Gatter, genau wie bei den Vierteln.",
+        ["Which bits make 2×2 squares?"] = "Welche Bits ergeben 2×2-Felder?",
+        ["X0 and Y0"] = "X0 und Y0",
+        ["X1 and Y1"] = "X1 und Y1",
+        ["X2 and Y2"] = "X2 und Y2",
+        ["Bit 1 is worth 2, so it flips every 2 pixels."] = "Bit 1 zählt 2, wechselt also alle 2 Pixel.",
+        ["Is the pixel at X = 2, Y = 0 lit in the target?"] = "Leuchtet das Pixel bei X = 2, Y = 0 im Zielbild?",
+        ["X = 2 has X1 = 1 and Y = 0 has Y1 = 0. They differ, so XOR gives 1."] =
+            "X = 2 hat X1 = 1 und Y = 0 hat Y1 = 0. Sie unterscheiden sich, also ergibt XOR 1.",
     };
 }

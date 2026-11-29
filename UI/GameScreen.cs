@@ -1008,7 +1008,7 @@ public sealed class GameScreen : UserControl
                 break;
             case LevelKind.Contract:
                 var offers = new List<Level>();
-                if (Career.FeaturedStory(save.Completed) is { } story) offers.Add(story);
+                offers.AddRange(Career.FeaturedStories(save));
                 offers.AddRange(Career.Offers(save));
                 if (!save.Completed.Contains(current.Id) && !offers.Contains(current)) offers.Add(current);
                 groups.Add(("Contracts", offers));

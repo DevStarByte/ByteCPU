@@ -75,6 +75,7 @@ public static class GuideCard
                 if (level.Spec is { } goal && level.Inputs.Length <= 3)
                     tables.Children.Add(Table(Loc.F("{0}: what you'll build", Loc.T(level.Title)), level.Inputs, level.Outputs, goal));
                 if (tables.Children.Count > 0) body.Children.Add(tables);
+                if (level.Screen && level.Spec is { } picture) body.Children.Add(Picture(level, picture));
                 next.Content = Loc.T("Tips");
             }
             else if (page == 1)
@@ -200,6 +201,15 @@ public static class GuideCard
     }
 
     /// <summary>A small truth table, first input read as the high bit (00, 01, 10, 11).</summary>
+    /// <summary>Shader lessons: the picture the shader has to draw.</summary>
+    static Control Picture(Level level, Func<bool[], bool[]> spec)
+    {
+        var rows = new bool[level.Frames * 64][];
+        for (int r = 0; r < rows.Length; r++)
+            rows[r] = spec(Enumerable.Range(0, level.Inputs.Length).Select(b => ((r >> b) & 1) == 1).ToArray());
+        return new ScreenView { Target = rows, TargetOnly = true, Frames = level.Frames, Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
+    }
+
     static Control Table(string caption, string[] ins, string[] outs, Func<bool[], bool[]> eval)
     {
         int n = ins.Length;

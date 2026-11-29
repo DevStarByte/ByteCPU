@@ -7,6 +7,7 @@ static partial class De_
         // ---------- Chapter names (Level.Chapter; compare in English, show via Loc.T) ----------
         ["Basics"] = "Grundlagen",
         ["Memory"] = "Speicher",
+        ["Graphics"] = "Grafik",
         ["Memory (after the basics)"] = "Speicher (nach den Grundlagen)",
         ["{0} (after the basics)"] = "{0} (nach den Grundlagen)",
 
@@ -219,10 +220,6 @@ static partial class De_
             "Eine Ampel mit vier Phasen: Grün (GREEN), dann Gelb (AMBER), dann Rot (RED), dann Rot und Gelb zusammen, dann wieder Grün.\n\nDie Ampel wechselt bei jedem Takt in die nächste Phase, solange RUN an ist, und bleibt stehen, solange es aus ist. Sie startet auf Grün.",
         ["The coin counter was a hit. The new machines take one coin at a time.\n\nCount the coins as they come in. On the tick the third coin arrives, VEND, and start counting from zero again."] =
             "Der Münzzähler war ein Erfolg. Die neuen Automaten nehmen eine Münze nach der anderen.\n\nZähle die Münzen, während sie eingeworfen werden. In dem Takt, in dem die dritte Münze ankommt, gib aus (VEND) und fang wieder bei null an zu zählen.",
-        ["We're building a console and we want our own graphics chip. You're the first engineer we've hired for it.\n\nYour circuit is now a pixel shader: it runs once for every pixel of an 8×8 screen, given that pixel's X and Y (3 bits each). For the boot logo, render a checkerboard of 2×2 squares."] =
-            "Wir bauen eine Konsole und wollen unseren eigenen Grafikchip. Du bist der erste Ingenieur, den wir dafür eingestellt haben.\n\nDeine Schaltung ist jetzt ein Pixel-Shader: Sie läuft einmal für jedes Pixel eines 8×8-Bildschirms und bekommt dabei X und Y dieses Pixels (je 3 Bits). Zeichne für das Boot-Logo ein Schachbrett aus 2×2-Feldern.",
-        ["The loading screen needs a diagonal sweep.\n\nLight up the pixels where X equals Y. You built something for this already."] =
-            "Der Ladebildschirm braucht eine Diagonale.\n\nLass die Pixel leuchten, bei denen X gleich Y ist. Dafür hast du schon etwas gebaut.",
         ["Draw a 1-pixel border around the screen for the HUD: X is 0 or 7, or Y is 0 or 7.\n\n7 is 111 in binary, 0 is 000."] =
             "Zeichne für das HUD einen 1 Pixel breiten Rahmen um den Bildschirm: X ist 0 oder 7, oder Y ist 0 oder 7.\n\n7 ist 111 im Binärsystem, 0 ist 000.",
         ["Racing mode needs diagonal speed lines: a pixel is ON when bit 1 of (X + Y) is set.\n\nOnly the low two bits of X and Y matter. Your adder can help."] =
@@ -241,5 +238,61 @@ static partial class De_
             "Die Boot-Animation der Konsole, in voller Farbe.\n\nR = Rahmen\nG = die wandernde Spalte\nB = laufende Streifen, aber nicht auf dem Rahmen\n\nDeine Shader-Chips erledigen den Großteil der Arbeit.",
         ["Free build with every chip you've unlocked. No tests: click inputs to toggle them and watch the signals flow."] =
             "Freies Bauen mit allen Chips, die du freigeschaltet hast. Keine Tests: Klick auf Eingänge, um sie umzuschalten, und sieh zu, wie die Signale fließen.",
+
+        // ---------- Graphics chapter ----------
+        ["Top half"] = "Obere Hälfte",
+        ["Corner square"] = "Eckquadrat",
+        ["Quarters"] = "Viertel",
+        ["Colours"] = "Farben",
+        ["Your circuit is now a pixel shader. It runs once for every pixel of an 8×8 screen, given that pixel's X and Y (3 bits each), and decides whether the pixel lights up.\n\nLight the top half of the screen."] =
+            "Deine Schaltung ist jetzt ein Pixel-Shader. Sie läuft einmal für jedes Pixel eines 8×8-Bildschirms, bekommt dessen X und Y (je 3 Bits) und entscheidet, ob das Pixel leuchtet.\n\nLass die obere Hälfte des Bildschirms leuchten.",
+        ["Light the 4×4 square in the top-left corner: the pixels where X is less than 4 and Y is less than 4."] =
+            "Lass das 4×4-Quadrat in der oberen linken Ecke leuchten: die Pixel, bei denen X kleiner als 4 und Y kleiner als 4 ist.",
+        ["Light the top-right and bottom-left quarters, so the screen becomes a big checkerboard of four squares."] =
+            "Lass das obere rechte und das untere linke Viertel leuchten, sodass der Bildschirm ein großes Schachbrett aus vier Feldern wird.",
+        ["Pixels have colour. With three outputs, R, G and B, each pixel mixes red, green and blue light.\n\nR = the top half\nG = the right half\nB = the top-left corner square"] =
+            "Pixel haben Farbe. Mit drei Ausgängen, R, G und B, mischt jedes Pixel rotes, grünes und blaues Licht.\n\nR = die obere Hälfte\nG = die rechte Hälfte\nB = das Eckquadrat oben links",
+        ["Lumen Games is building a game console and wants its own graphics chip. Before they hire anyone, they ask for a test piece: the boot screen.\n\nRender a checkerboard of 2×2 squares."] =
+            "Lumen Games baut eine Spielkonsole und will einen eigenen Grafikchip. Bevor sie jemanden einstellen, wollen sie ein Probestück sehen: den Startbildschirm.\n\nZeichne ein Schachbrett aus 2×2-Feldern.",
+        ["Your splash screen won us over. We're building a console and we want our own graphics chip, and you're the first engineer we've hired for it.\n\nThe loading screen needs a diagonal sweep: light up the pixels where X equals Y. You built something for this already."] =
+            "Dein Startbildschirm hat uns überzeugt. Wir bauen eine Konsole und wollen einen eigenen Grafikchip, und du bist die erste Person, die wir als Ingenieur dafür einstellen.\n\nDer Ladebildschirm braucht einen diagonalen Strich: Lass die Pixel leuchten, bei denen X gleich Y ist. Dafür hast du schon etwas gebaut.",
+
+        // ---------- More board jobs ----------
+        ["Bike light"] = "Fahrradlicht",
+        ["Hand dryer"] = "Händetrockner",
+        ["Rotary encoder"] = "Drehgeber",
+        ["Button debouncer"] = "Tasten-Entpreller",
+        ["Finn Ekberg, e-bikes"] = "Finn Ekberg, E-Bikes",
+        ["Kim Sandoval, product design"] = "Kim Sandoval, Produktdesign",
+        ["Hugo Feld, sensors"] = "Hugo Feld, Sensorik",
+        ["Our e-bike headlight should look after itself.\n\nSwitch the LIGHT on when it's DARK and the bike is MOVING. The rider can also force it on with the BUTTON at any time."] =
+            "Unser E-Bike-Scheinwerfer soll sich selbst kümmern.\n\nSchalte das LIGHT ein, wenn es DARK ist und das Rad MOVING, also in Fahrt ist. Mit dem BUTTON kann die fahrende Person es außerdem jederzeit einschalten.",
+        ["A dryer for public washrooms.\n\nRun the FAN while HANDS are under it. The HEATER runs too, except when the element is already too HOT."] =
+            "Ein Trockner für öffentliche Waschräume.\n\nLass den FAN laufen, solange HANDS darunter sind. Der HEATER läuft mit, außer wenn das Heizelement schon zu HOT ist.",
+        ["Our volume knob reports its position as a 3-bit number on B2 B1 B0. When two bits flip at once, the reader sometimes catches one before the other and the volume jumps.\n\nConvert the position to Gray code, where only one bit changes per step: G2 = B2, G1 = B2 XOR B1 and G0 = B1 XOR B0."] =
+            "Unser Lautstärkeregler meldet seine Stellung als 3-Bit-Zahl auf B2 B1 B0. Wenn zwei Bits gleichzeitig kippen, erwischt der Leser manchmal eins vor dem anderen, und die Lautstärke springt.\n\nWandle die Stellung in Gray-Code um, bei dem sich pro Schritt nur ein Bit ändert: G2 = B2, G1 = B2 XOR B1 und G0 = B1 XOR B0.",
+        ["Our flipper buttons chatter: one press flickers on and off for a moment before it settles.\n\nOnly pass a press through when it's real: OUT is 1 on a tick where IN is 1 and was also 1 on the tick before."] =
+            "Unsere Flippertasten prellen: Ein Druck flackert kurz an und aus, bevor er sich beruhigt.\n\nLass einen Druck nur durch, wenn er echt ist: OUT ist in einem Takt 1, in dem IN 1 ist und auch im Takt davor 1 war.",
+
+        // ---------- Bitsy Robotics story ----------
+        ["Bumpers"] = "Stoßfänger",
+        ["Line follower"] = "Linienfolger",
+        ["Battery check"] = "Akkuprüfung",
+        ["Safe distance"] = "Sicherheitsabstand",
+        ["Bump memory"] = "Rempler-Speicher",
+        ["Parcel slots"] = "Paketfächer",
+        ["Juno Reyes, founder"] = "Juno Reyes, Gründerin",
+        ["We're two people in a garage building Bitsy, a little robot that carries parcels around offices. Our prototype keeps driving into walls.\n\nBitsy has a bumper on each side. STOP whenever either one is pressed. If only the left bumper (BUMP_L) hits, TURN_R away from it; if only the right one hits, TURN_L. If both hit, just stop."] =
+            "Wir sind zu zweit in einer Garage und bauen Bitsy, einen kleinen Roboter, der Pakete durch Büros trägt. Unser Prototyp fährt ständig gegen Wände.\n\nBitsy hat auf jeder Seite einen Stoßfänger. STOP, sobald einer davon gedrückt wird. Trifft nur der linke (BUMP_L), dreh mit TURN_R von ihm weg; trifft nur der rechte, TURN_L. Treffen beide, einfach anhalten.",
+        ["No more dents in the walls, thank you! Next, Bitsy should follow the tape lines we stuck on the office floor.\n\nThree sensors look down: SEN_L, SEN_C and SEN_R are 1 when they see the line. Run the left motor (MOTOR_L) when the centre or right sensor sees it, and the right motor (MOTOR_R) when the centre or left one does. That steers Bitsy back onto the line. If no sensor sees it, Bitsy is LOST."] =
+            "Keine Dellen mehr in den Wänden, danke! Als Nächstes soll Bitsy den Klebebandlinien folgen, die wir auf den Büroboden geklebt haben.\n\nDrei Sensoren schauen nach unten: SEN_L, SEN_C und SEN_R sind 1, wenn sie die Linie sehen. Lass den linken Motor (MOTOR_L) laufen, wenn der mittlere oder rechte Sensor sie sieht, und den rechten Motor (MOTOR_R), wenn der mittlere oder linke sie sieht. So lenkt Bitsy zurück auf die Linie. Sieht kein Sensor sie, ist Bitsy LOST.",
+        ["We showed Bitsy to our first real customer, and it ran out of power halfway across their office. Embarrassing.\n\nThe battery reports its level from 0 (empty) to 3 (full) on B1 B0. At level 1 or below, GO_HOME unless Bitsy is already DOCKED. While docked, CHARGE until the level reaches 3. Light the LOW lamp at level 0."] =
+            "Wir haben Bitsy unserem ersten echten Kunden gezeigt, und mitten im Büro ging ihm der Strom aus. Peinlich.\n\nDer Akku meldet seinen Stand von 0 (leer) bis 3 (voll) auf B1 B0. Bei Stand 1 oder weniger: GO_HOME, außer Bitsy ist schon DOCKED. In der Ladestation: CHARGE, bis der Stand 3 erreicht. Bei Stand 0 leuchtet die LOW-Lampe.",
+        ["Good news: we signed our first customer, and Bitsy now drives between real people with real coffee.\n\nThe front sensor reports the distance to whatever is ahead on D1 D0 (0 to 3), and the wheels report the speed on S1 S0 (0 to 3). BRAKE when the distance is less than the speed."] =
+            "Gute Nachrichten: Wir haben unseren ersten Kunden, und Bitsy fährt jetzt zwischen echten Menschen mit echtem Kaffee herum.\n\nDer Frontsensor meldet den Abstand zum nächsten Hindernis auf D1 D0 (0 bis 3), die Räder melden die Geschwindigkeit auf S1 S0 (0 bis 3). BRAKE, wenn der Abstand kleiner ist als die Geschwindigkeit.",
+        ["A customer says Bitsy nudged their desk while nobody was watching. They want to know when it happens.\n\nWhen HIT is 1, turn the WARN lamp on from the next tick and keep it on, even after the bump is over, until someone presses RESET. If both happen on the same tick, RESET wins."] =
+            "Ein Kunde sagt, Bitsy habe seinen Schreibtisch angerempelt, als niemand hingeschaut hat. Er will wissen, wann so etwas passiert.\n\nWenn HIT 1 ist, schalte die WARN-Lampe ab dem nächsten Takt ein und lass sie an, auch wenn der Rempler vorbei ist, bis jemand RESET drückt. Passiert beides im selben Takt, gewinnt RESET.",
+        ["Bitsy is going into production! One last job before the first hundred roll off the line.\n\nBitsy carries up to 3 parcels. Keep count: LOAD adds one and DROP takes one away. The count can't go above 3 or below 0, and if both happen on the same tick it stays the same. Light FULL at 3 parcels and EMPTY at 0. The count starts at 0."] =
+            "Bitsy geht in Serie! Ein letzter Auftrag, bevor die ersten hundert vom Band rollen.\n\nBitsy trägt bis zu 3 Pakete. Zähl mit: LOAD fügt eins hinzu, DROP nimmt eins weg. Der Zähler geht nicht über 3 und nicht unter 0, und passiert beides im selben Takt, bleibt er gleich. Bei 3 Paketen leuchtet FULL, bei 0 EMPTY. Der Zähler startet bei 0.",
     };
 }

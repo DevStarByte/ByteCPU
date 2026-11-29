@@ -61,8 +61,8 @@ public sealed class CareerScreen : UserControl
             Content = new StackPanel
             {
                 Margin = new Thickness(56, 32, 56, 40),
-                MaxWidth = 1120,
-                HorizontalAlignment = HorizontalAlignment.Left,
+                MaxWidth = 1440,
+                HorizontalAlignment = HorizontalAlignment.Stretch, // fills up to MaxWidth, then centres
                 Spacing = 18,
                 Children = { header, intro, body },
             },
@@ -146,7 +146,12 @@ public sealed class CareerScreen : UserControl
                 panel.Children.Add(card);
             }
 
-            if (Career.FeaturedStory(save.Completed) is { } story) Add(Section(Loc.T("Featured")), story);
+            var stories = Career.FeaturedStories(save).ToList();
+            if (stories.Count > 0)
+            {
+                var featured = Section(Loc.T("Featured"));
+                foreach (var story in stories) Add(featured, story);
+            }
 
             var offers = Career.Offers(save).ToList();
             var offerPanel = Section(Loc.T("Offers"));
@@ -312,7 +317,7 @@ public sealed class CareerScreen : UserControl
 
     static Button Clickable(Control content, double width, Action click)
     {
-        var b = new Button { Content = content, Width = width, Height = 124 };
+        var b = new Button { Content = content, Width = width, Height = 136 };
         b.Classes.Add("card");
         b.GotFocus += (_, _) => Sound.Play(Sfx.UiMove, 30);
         b.Click += (_, _) =>
@@ -367,7 +372,7 @@ public sealed class CareerScreen : UserControl
         Grid.SetRow(bottom, 2);
         layout.Children.Add(bottom);
 
-        var b = new Button { Content = layout, IsEnabled = unlocked, Width = width, Height = 124 };
+        var b = new Button { Content = layout, IsEnabled = unlocked, Width = width, Height = 136 };
         b.Classes.Add("card");
         if (!unlocked)
         {

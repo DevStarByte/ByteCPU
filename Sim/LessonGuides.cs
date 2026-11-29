@@ -283,6 +283,24 @@ public static class LessonGuides
             ]),
 
         // ---------- Arithmetic: numbers four bits wide ----------
+        ["a-bus"] = new("Numbers on buses",
+            [
+                "One wire carries one bit. A 4-bit number needs four wires, and a processor moves numbers around all the time, so wiring them one bit at a time gets tiring fast.",
+                "A bus is a bundle of wires drawn as one thick trace. It carries a whole number, and the board shows its value. Bus pins are drawn as tall pads and connect only to buses of the same width.",
+                "When you need the bits themselves, SPLIT4 unbundles a bus into its four wires, and JOIN4 bundles four wires back into a bus.",
+            ],
+            [
+                "Bit 0 of A becomes bit 1 of D, bit 1 becomes bit 2, and so on. Bit 3 falls off the top: that's C.",
+                "Nothing goes into bit 0 of D. An unwired pin reads 0, which is exactly what doubling needs.",
+                "Click the A terminal to count it up and watch D: 1, 2, 3 become 2, 4, 6.",
+            ],
+            [
+                Q("A = 6 (0110). What is D?", ["12", "3", "7"], 0,
+                    "Every bit moves up one place: 0110 becomes 1100 = 12."),
+                Q("Which part turns a 4-bit bus into four separate wires?", ["JOIN4", "SPLIT4", "MUX4"], 1,
+                    "SPLIT4 splits a bus apart; JOIN4 does the opposite."),
+            ]),
+
         ["a-add4"] = new("Adding bigger numbers",
             [
                 "One wire holds one bit, so a bigger number travels on several wires side by side. Four wires make a 4-bit number: A0 is worth 1, A1 is worth 2, A2 is worth 4 and A3 is worth 8. That gives 0 to 15.",

@@ -112,7 +112,6 @@ static partial class De_
         ["Name"] = "Name",
         ["Up to {0} characters. It's shown on the part."] = "Bis zu {0} Zeichen. Er steht auf dem Bauteil.",
         ["Inputs"] = "Eingänge",
-        ["Pin names separated by commas, up to {0}."] = "Pin-Namen durch Kommas getrennt, bis zu {0}.",
         ["Outputs"] = "Ausgänge",
 
         // ---------- chip actions / delete ----------
@@ -263,6 +262,13 @@ static partial class De_
         ["Parts cost {0} cr"] = "Bauteile kosten {0} cr",
 
         // ---------- The processor chapters ----------
+        ["Different widths"] = "Unterschiedliche Breiten",
+        ["That output carries {0} bits and the input takes {1}. A bus only connects to a bus of the same width: use SPLIT4 to get at its wires, or JOIN4 to make wires into a bus."] =
+            "Dieser Ausgang trägt {0} Bits, der Eingang nimmt {1}. Ein Bus verbindet sich nur mit einem Bus derselben Breite: Mit SPLIT4 kommst du an seine Leitungen, mit JOIN4 machst du aus Leitungen einen Bus.",
+        ["Pin names separated by commas, up to {0}. Write A:4 for a 4-bit bus."] = "Pin-Namen durch Kommas getrennt, bis zu {0}. Schreib A:4 für einen 4-Bit-Bus.",
+        ["A bus pin carries 1 to {0} bits, like A:4."] = "Ein Bus-Pin trägt 1 bis {0} Bits, zum Beispiel A:4.",
+        ["A chip can have at most {0} input bits in all."] = "Ein Chip kann insgesamt höchstens {0} Eingangsbits haben.",
+        ["A chip can have at most {0} output bits in all."] = "Ein Chip kann insgesamt höchstens {0} Ausgangsbits haben.",
         ["Finish these chapters first: {0}."] = "Schließ zuerst diese Kapitel ab: {0}.",
         ["{0} (after {1})"] = "{0} (nach {1})",
     };

@@ -340,6 +340,23 @@ static partial class De_
             "Das ist die letzte Lektion der Grundlagen. Schaffst du sie, öffnet sich die Auftragstafel: echte Kunden, die im Voraus zahlen.",
 
         // ---------- The processor chapters ----------
+        ["Numbers on buses"] = "Zahlen auf Bussen",
+        ["One wire carries one bit. A 4-bit number needs four wires, and a processor moves numbers around all the time, so wiring them one bit at a time gets tiring fast."] =
+            "Eine Leitung trägt ein Bit. Eine 4-Bit-Zahl braucht vier Leitungen, und ein Prozessor schiebt ständig Zahlen herum, also wird es schnell mühsam, sie Bit für Bit zu verdrahten.",
+        ["A bus is a bundle of wires drawn as one thick trace. It carries a whole number, and the board shows its value. Bus pins are drawn as tall pads and connect only to buses of the same width."] =
+            "Ein Bus ist ein Bündel von Leitungen, gezeichnet als eine dicke Leiterbahn. Er trägt eine ganze Zahl, und die Platine zeigt ihren Wert. Bus-Pins sind hohe Pads und verbinden sich nur mit Bussen derselben Breite.",
+        ["When you need the bits themselves, SPLIT4 unbundles a bus into its four wires, and JOIN4 bundles four wires back into a bus."] =
+            "Wenn du die einzelnen Bits brauchst, teilt SPLIT4 einen Bus in seine vier Leitungen auf, und JOIN4 bündelt vier Leitungen wieder zu einem Bus.",
+        ["Bit 0 of A becomes bit 1 of D, bit 1 becomes bit 2, and so on. Bit 3 falls off the top: that's C."] =
+            "Bit 0 von A wird Bit 1 von D, Bit 1 wird Bit 2 und so weiter. Bit 3 fällt oben heraus: Das ist C.",
+        ["Nothing goes into bit 0 of D. An unwired pin reads 0, which is exactly what doubling needs."] =
+            "In Bit 0 von D kommt nichts. Ein unverbundener Pin liest 0, und genau das braucht das Verdoppeln.",
+        ["Click the A terminal to count it up and watch D: 1, 2, 3 become 2, 4, 6."] =
+            "Klick auf den Anschluss A, um hochzuzählen, und beobachte D: Aus 1, 2, 3 wird 2, 4, 6.",
+        ["A = 6 (0110). What is D?"] = "A = 6 (0110). Was ist D?",
+        ["Every bit moves up one place: 0110 becomes 1100 = 12."] = "Jedes Bit rückt eine Stelle nach oben: Aus 0110 wird 1100 = 12.",
+        ["Which part turns a 4-bit bus into four separate wires?"] = "Welches Bauteil macht aus einem 4-Bit-Bus vier einzelne Leitungen?",
+        ["SPLIT4 splits a bus apart; JOIN4 does the opposite."] = "SPLIT4 teilt einen Bus auf; JOIN4 macht das Gegenteil.",
         ["Adding bigger numbers"] = "Größere Zahlen addieren",
         ["One wire holds one bit, so a bigger number travels on several wires side by side. Four wires make a 4-bit number: A0 is worth 1, A1 is worth 2, A2 is worth 4 and A3 is worth 8. That gives 0 to 15."] = "Eine Leitung trägt ein Bit, also läuft eine größere Zahl auf mehreren Leitungen nebeneinander. Vier Leitungen ergeben eine 4-Bit-Zahl: A0 zählt 1, A1 zählt 2, A2 zählt 4 und A3 zählt 8. Das ergibt 0 bis 15.",
         ["You add 4-bit numbers the way you add on paper: column by column from the right, carrying into the next column. Each column is a full adder, which adds its two bits plus the carry coming in."] = "4-Bit-Zahlen addierst du wie auf Papier: Spalte für Spalte von rechts, mit Übertrag in die nächste Spalte. Jede Spalte ist ein Volladdierer, der seine zwei Bits plus den eingehenden Übertrag addiert.",

@@ -38,8 +38,9 @@ public static class Coaching
         ],
         "m-delay" =>
         [
-            new("New part: REG, a 1-bit memory. Place one from the parts bar.", s => s.Has("REG")),
-            new("Wire IN to the REG's d input, and its q output to OUT.", s => s.OutWired && s.Circuit.Nodes.Any(n => n.Type == "REG" && s.InputWired(n, 0))),
+            new("New part: REG, a 1-bit memory. Place one from the parts bar.", s => s.Has("REG") || s.Has("CLK")),
+            new("Wire IN to the REG's d input, and its q output to OUT.",
+                s => s.OutWired && (s.Has("CLK") || s.Circuit.Nodes.Any(n => n.Type == "REG" && s.InputWired(n, 0)))),
             new("Use the clock controls on the board: flip IN, then press Step. OUT catches up one tick later.", s => s.Ticks >= 2),
             new("Run tests. The timing diagram on the right shows every tick.", s => s.TestsStarted),
         ],

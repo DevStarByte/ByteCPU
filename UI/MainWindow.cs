@@ -89,6 +89,7 @@ public sealed class MainWindow : Window
         career.BackChosen += ShowTitle;
 
         game.PauseRequested += ShowPause;
+        game.PartOpened += type => ShowInside([type]);
         game.ControlsRequested += ShowControls;
         game.WorkshopRequested += () => ShowCareer(CareerScreen.Mode.Workshop);
         game.Passed += r => DispatcherTimer.RunOnce(() => ShowLevelComplete(r), TimeSpan.FromMilliseconds(650));
@@ -131,6 +132,7 @@ public sealed class MainWindow : Window
             case "settings": ShowSettings(); break;
             case "howto": ShowHowTo(); break;
             case "controls": ShowControls(); break;
+            case var i when i.StartsWith("inside:"): ShowInside(i[7..].Split('>')); break;
         }
     }
 
@@ -246,6 +248,10 @@ public sealed class MainWindow : Window
         overlays.Clear();
         overlayLayer.Children.Clear();
     }
+
+    /// <summary>Shows what's inside a part; double-clicking a part in there opens it on top, one level deeper.</summary>
+    void ShowInside(IReadOnlyList<string> trail) =>
+        PushOverlay(Overlays.Inside(save, trail, open: t => ShowInside([.. trail, t]), back: CloseOverlay));
 
     void ShowPause() => PushOverlay(Overlays.Pause(game.Current,
         resume: CloseOverlay,

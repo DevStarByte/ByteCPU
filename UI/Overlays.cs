@@ -180,6 +180,7 @@ public static class Overlays
         ("Delete", "Remove the selected parts"),
         ("C over a wire / part", "Cycle its color (over a selected part: all selected)"),
         ("Share buttons", "Copy a board as a code, or import one"),
+        ("Double-click a part", "Look inside it: see how it's built"),
         ("Pencil button", "Add a note; double-click a note to edit it"),
         ("Shift + click", "Place several of the same part"),
         ("Scroll / Home", "Zoom the board / fit it to the view"),
@@ -261,7 +262,7 @@ public static class Overlays
                 Section("boxes", "Building", "Pick a part from the bar above the board and click to drop it. Drag from one pin to another to wire them. An input pin takes one wire; an output can feed as many as you like."),
                 Section("play", "Testing", "Run tests plays every input combination through your circuit. Results only show once the run has finished."),
                 Section("layers", "Unlocking", "Each tutorial lesson turns the circuit you built into a chip in your parts bar, so you build on your own earlier work."),
-                Section("clock", "Memory and the clock", "After the basics, the Memory chapter adds REG, a part that remembers. Clocked boards run in ticks: each tick the logic settles, then every memory part stores its input. Use Step and Play on the board to run the clock, and the timing diagram to check every tick."),
+                Section("clock", "Memory and the clock", "After the basics, the Memory chapter adds REG, a part that remembers. Clocked boards run in ticks: each tick the logic settles, then every memory part stores its input. Use Step and Play on the board to run the clock, and the timing diagram to check every tick. For the brave: CLK gives you the bare clock signal, so you can build memory yourself from NAND gates wired in loops."),
                 Section("boxes", "Chip workshop", "After the tutorial you can design your own parts: name a chip, pick its pins, build what's inside and save it. Your chips show up in the parts bar for contracts and the sandbox, priced at what their insides cost. Chips can hold memory too, up to 6 bits."),
                 Section("crown", "Achievements", "Milestones for your progress and for clever or frugal builds, a few of them secret. See them all from the main menu."),
                 Section("image", "Shaders", "For shader jobs your circuit runs once for every pixel of an 8×8 screen, given that pixel's X and Y. That is exactly what a GPU does, millions of times per frame."),
@@ -414,6 +415,104 @@ public static class Overlays
 
         var card = Card(460, header, pins, menu);
         return new Overlay(card, menu.FocusFirst);
+    }
+
+    // ---------- inside a part ----------
+
+    /// <summary>
+    /// The board a part was built on, read-only but live: inputs flip, clocked boards step, and double-clicking
+    /// a part inside opens that one too. <paramref name="trail"/> is the path of parts opened so far.
+    /// </summary>
+    public static Overlay Inside(SaveGame save, IReadOnlyList<string> trail, Action<string> open, Action back)
+    {
+        string type = trail[^1];
+        var bp = Blueprints.For(save, type);
+
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        header.Children.Add(new Border
+        {
+            Background = Tokens.BgInput, BorderBrush = Tokens.BorderDefault, BorderThickness = new Thickness(1),
+            Padding = new Thickness(10), Margin = new Thickness(0, 0, 14, 0),
+            Child = new SymbolGlyph(type) { Width = 54, Height = 40 },
+        });
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Children = { Title($"Inside {type}") } };
+        if (trail.Count > 1) info.Children.Add(GameScreen.Meta(string.Join("  >  ", trail)));
+        Grid.SetColumn(info, 1);
+        header.Children.Add(info);
+
+        var done = new Button { Content = trail.Count > 1 ? "Back" : "Close", HorizontalAlignment = HorizontalAlignment.Right };
+        done.Classes.Add("primary");
+        done.Click += (_, _) => back();
+
+        var top = new StackPanel { Spacing = 14, Margin = new Thickness(0, 0, 0, 14), Children = { header, Body(bp.Note) } };
+        // Header on top, buttons at the bottom; the board takes whatever height is left.
+        var layout = new DockPanel();
+        DockPanel.SetDock(top, Dock.Top);
+        layout.Children.Add(top);
+        double width = 460;
+        bool hasBoard = false;
+        if (bp is { Level: { } level, Board: { } board })
+        {
+            width = 1000;
+            hasBoard = true;
+            var canvas = new CircuitCanvas { Locked = true, ViewOnly = true, ShowHints = false, MinHeight = 200 };
+            canvas.Load(level, board);
+            canvas.PartOpened += t => open(t);
+            var boardBox = new Border
+            {
+                BorderBrush = Tokens.BorderDefault, BorderThickness = new Thickness(1), ClipToBounds = true, Child = canvas,
+            };
+
+            var footer = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+            if (level.IsSequential || canvas.HasMemory)
+            {
+                var step = new Button { Content = "Step clock" };
+                step.Classes.Add("ghost");
+                ToolTip.SetTip(step, "Advance the clock by one tick");
+                step.Click += (_, _) =>
+                {
+                    canvas.Tick();
+                    Sound.Play(Sfx.Clock);
+                };
+                var reset = new Button { Content = "Reset" };
+                reset.Classes.Add("ghost");
+                ToolTip.SetTip(reset, "Clear all memory");
+                reset.Click += (_, _) => canvas.ResetState();
+                actions.Children.Add(reset);
+                actions.Children.Add(step);
+            }
+            actions.Children.Add(done);
+            DockPanel.SetDock(actions, Dock.Right);
+            footer.Children.Add(actions);
+            footer.Children.Add(new TextBlock
+            {
+                Text = "Click an input to flip it. Double-click a part to look inside that one too. Scroll to zoom, right-drag to pan.",
+                TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.TextMuted,
+                Margin = new Thickness(0, 0, 14, 0),
+            });
+            DockPanel.SetDock(footer, Dock.Bottom);
+            layout.Children.Add(footer);
+            layout.Children.Add(boardBox);
+        }
+        else
+        {
+            DockPanel.SetDock(done, Dock.Bottom);
+            layout.Children.Add(done);
+        }
+
+        var card = new CyberPanel
+        {
+            Cut = 14,
+            Width = width,
+            MaxHeight = hasBoard ? 780 : double.PositiveInfinity,
+            Margin = new Thickness(24),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = hasBoard ? VerticalAlignment.Stretch : VerticalAlignment.Center,
+            Child = new Border { Padding = new Thickness(28, 24, 28, 26), Child = layout },
+        };
+        card.Classes.Add("key");
+        return new Overlay(card, () => done.Focus());
     }
 
     public static Overlay ConfirmDelete(string chip, Action delete, Action keep)

@@ -56,6 +56,8 @@ public sealed class GameScreen : UserControl
     /// <summary>The player asked for the pause menu (header button).</summary>
     public event Action? PauseRequested;
     public event Action? ControlsRequested;
+    /// <summary>A part on the board was double-clicked: show what's inside it.</summary>
+    public event Action<string>? PartOpened;
     public event Action<LevelPassed>? Passed;
     /// <summary>The player wants the chip workshop list (from a workshop session).</summary>
     public event Action? WorkshopRequested;
@@ -405,6 +407,7 @@ public sealed class GameScreen : UserControl
             else if (e.Key == Avalonia.Input.Key.Escape) { FinishNote(false); e.Handled = true; }
         };
         noteBox.LostFocus += (_, _) => FinishNote(true);
+        canvas.PartOpened += type => PartOpened?.Invoke(type);
         canvas.NoteEditRequested += note =>
         {
             editingNote = note;

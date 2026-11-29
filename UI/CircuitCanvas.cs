@@ -15,6 +15,7 @@ public sealed class CircuitCanvas : Control
     public Level Level { get; private set; } = Library.Levels[0];
     public bool[] LiveInputs { get; private set; } = [];
     public bool HasCycle { get; private set; }
+    bool loopsAllowed;
 
     /// <summary>Index of the truth-table row matching the live inputs.</summary>
     public int LiveRow => LiveInputs.Select((b, i) => b ? 1 << i : 0).Sum();
@@ -144,6 +145,10 @@ public sealed class CircuitCanvas : Control
 
     /// <summary>The player wants to type into a note (new, or double-clicked).</summary>
     public event Action<Note>? NoteEditRequested;
+    /// <summary>A part was double-clicked: show what's inside it.</summary>
+    public event Action<string>? PartOpened;
+    /// <summary>A board shown only to look at (inside a part): locked, but it can still be panned.</summary>
+    public bool ViewOnly { get; set; }
 
     // Pens and faces are built once from tokens.
     static readonly IPen GridMinorPen = new Pen(new SolidColorBrush(Color.Parse("#0B6FA8D3")), 1);
@@ -377,7 +382,7 @@ public sealed class CircuitCanvas : Control
     public bool[] LiveOutputs => liveOutputs;
     public event Action? Ticked;
 
-    public bool HasMemory => Circuit.Nodes.Any(n => !n.IsIO && Library.Chips.TryGetValue(n.Type, out var s) && s.IsStateful);
+    public bool HasMemory => Circuit.Nodes.Any(n => n.Type == "CLK" || !n.IsIO && Library.Chips.TryGetValue(n.Type, out var s) && s.IsStateful);
 
     /// <summary>Advance the clock: every memory part stores its inputs.</summary>
     public void Tick()
@@ -406,6 +411,9 @@ public sealed class CircuitCanvas : Control
         PlayOutputChange(previous, liveOutputs);
         liveWanted = Level.Spec?.Invoke(LiveInputs) ?? [];
         HasCycle = live.HasCycle;
+        // Latches built from gates keep what they settled on, so flipping an input back doesn't undo it.
+        if (live.HasLoops) State = live.CurrentState();
+        loopsAllowed = live.LoopsAllowed;
         hasLiveWire = Circuit.Wires.Any(w => Circuit.Nodes.Find(n => n.Id == w.FromNode) is { } f && OutValue(f, w.FromPin));
         InvalidateVisual();
     }
@@ -671,12 +679,38 @@ public sealed class CircuitCanvas : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         Focus();
-        if (Locked) return;
         var pt = e.GetCurrentPoint(this);
+        var props = pt.Properties;
+
+        // Double-click a part to look inside it (also on a locked board).
+        if (e.ClickCount >= 2 && props.IsLeftButtonPressed && PlacingType is null && !wireHeld
+            && HitNode(ToWorld(pt.Position)) is { IsIO: false } opened)
+        {
+            drag = DragMode.None;
+            PartOpened?.Invoke(opened.Type);
+            return;
+        }
+        if (Locked)
+        {
+            // A board you can only look at: inputs still flip, and it pans with the right or middle button.
+            if (ViewOnly && props.IsLeftButtonPressed && HitNode(ToWorld(pt.Position)) is { Type: "IN" } input)
+            {
+                LiveInputs[input.Index] = !LiveInputs[input.Index];
+                Sound.Play(LiveInputs[input.Index] ? Sfx.FlipUp : Sfx.FlipDown);
+                Recompute();
+            }
+            else if (ViewOnly && (props.IsRightButtonPressed || props.IsMiddleButtonPressed))
+            {
+                mouseScreen = pressScreen = pt.Position;
+                mouseWorld = ToWorld(mouseScreen);
+                moved = false;
+                StartDrag(DragMode.Pan, e);
+            }
+            return;
+        }
         mouseScreen = pressScreen = pt.Position;
         mouseWorld = ToWorld(mouseScreen);
         moved = false;
-        var props = pt.Properties;
 
         if (wireHeld)
         {
@@ -1120,14 +1154,16 @@ public sealed class CircuitCanvas : Control
                 ? "Click more pins to connect this wire to them. Let go of Ctrl to finish."
                 : PlacingType is not null
                 ? paletteOver ? $"Release to drop {PlacingType}." : $"Click to place {PlacingType}. Hold Shift to place several. Right-click or Esc cancels."
-                : "Drag pin to pin to wire (hold Ctrl to keep wiring). Drag empty space to select. Right-click removes, right-drag pans. C over a wire or part colors it. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a note to edit it.";
+                : "Drag pin to pin to wire (hold Ctrl to keep wiring). Drag empty space to select. Right-click removes, right-drag pans. C over a wire or part colors it. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a part to look inside, or a note to edit it.";
             var ht = Text(hint, UiFace, 11.5, Tokens.TextMuted);
             ctx.DrawText(ht, new Point(16, bounds.Height - ht.Height - 12));
         }
 
         if (HasCycle)
         {
-            var warn = Text("A trace loops back into its own chain. Remove it to get a stable signal.", UiFace, 12.5, Tokens.Danger);
+            var warn = Text(loopsAllowed
+                ? "A loop keeps flipping and never settles. Check how the gates in it are wired."
+                : "A trace loops back into its own chain. Remove it to get a stable signal.", UiFace, 12.5, Tokens.Danger);
             var box = new Rect(16, 14, warn.Width + 24, warn.Height + 12);
             ctx.DrawGeometry(Tokens.DangerMuted, new Pen(Tokens.Danger, 1), Tokens.Chamfer(box, 6));
             ctx.DrawText(warn, new Point(28, 20));

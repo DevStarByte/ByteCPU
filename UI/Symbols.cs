@@ -80,6 +80,9 @@ public static class Symbols
             case "EQ3":
                 Block(ctx, b, pen, fill, "=");
                 break;
+            case "CLK":
+                ClockSource(ctx, b, pen, fill);
+                break;
             case "MUX":
                 ctx.DrawGeometry(fill, pen, Mux(b));
                 break;
@@ -215,6 +218,28 @@ public static class Symbols
             ctx.DrawLine(pen, new Point(b.X, y), new Point(body.X, y));
             ctx.DrawLine(pen, new Point(body.Right, y), new Point(b.Right, y));
         }
+    }
+
+    /// <summary>A clock generator: a box with a square wave in it.</summary>
+    static void ClockSource(DrawingContext ctx, Rect b, IPen pen, IBrush? fill)
+    {
+        ctx.DrawRectangle(fill, pen, b);
+        double x0 = b.X + b.Width * 0.18, x1 = b.Right - b.Width * 0.18, lo = b.Y + b.Height * 0.68, hi = b.Y + b.Height * 0.32;
+        double step = (x1 - x0) / 4;
+        var g = new StreamGeometry();
+        using (var c = g.Open())
+        {
+            c.BeginFigure(new Point(x0, lo), false);
+            c.LineTo(new Point(x0 + step, lo));
+            c.LineTo(new Point(x0 + step, hi));
+            c.LineTo(new Point(x0 + step * 2, hi));
+            c.LineTo(new Point(x0 + step * 2, lo));
+            c.LineTo(new Point(x0 + step * 3, lo));
+            c.LineTo(new Point(x0 + step * 3, hi));
+            c.LineTo(new Point(x1, hi));
+            c.EndFigure(false);
+        }
+        ctx.DrawGeometry(null, pen, g);
     }
 
     static void Block(DrawingContext ctx, Rect b, IPen pen, IBrush? fill, string mark)

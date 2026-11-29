@@ -46,7 +46,7 @@ public static class Achievements
         new("under-budget", "Thrifty", "Deliver a contract using at most half of its parts budget.", "banknote"),
         new("back-for-more", "Back for more", "Rebuild a delivered contract more cheaply and earn the difference.", "history"),
         new("pure-nand", "NAND purist", "Deliver a contract built from nothing but NAND gates.", "gem", Hidden: true),
-        new("nand-scholar", "Madness", "Finish every tutorial lesson using nothing but NAND gates (and REGs for memory).", "gem",
+        new("nand-scholar", "Madness", "Finish every tutorial lesson using nothing but NAND gates (plus the clock: a REG or a CLK).", "gem",
             s => NandLessons(s) == Career.Lessons.Count(), s => (NandLessons(s), Career.Lessons.Count())),
         new("first-try", "Measure twice", "Deliver a contract on your first test run.", "target"),
         new("refactor", "Refactor", "Beat your own best part count on a level you've already solved.", "history"),
@@ -82,13 +82,13 @@ public static class Achievements
     }
 
     /// <summary>
-    /// A board made of nothing but NAND gates. Clocked levels may also use REG, the one memory part:
-    /// feedback loops aren't allowed, so memory can't be built from NANDs alone.
+    /// A board made of nothing but NAND gates. Clocked levels may also use the clock: either REG, the one
+    /// memory part, or the bare CLK signal for latches built from NANDs.
     /// </summary>
     public static bool IsPureNand(CircuitData circuit, Level level)
     {
         var parts = circuit.Nodes.Where(n => !n.IsIO).ToList();
-        return parts.Count > 0 && parts.All(n => n.Type == "NAND" || (level.IsSequential && n.Type == "REG"));
+        return parts.Count > 0 && parts.All(n => n.Type == "NAND" || (level.IsSequential && n.Type is "REG" or "CLK"));
     }
 
     /// <summary>

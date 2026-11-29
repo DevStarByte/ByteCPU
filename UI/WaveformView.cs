@@ -73,12 +73,14 @@ public sealed class WaveformView : Control
         double w = (Bounds.Width - LabelW - Pad) / ticks;
         double X(int t) => LabelW + t * w;
 
-        // Tick numbers and faint tick lines
+        // Tick numbers and faint tick lines; long runs number every 8th, 16th... tick so the labels don't collide.
         double bottom = HeaderH + (inNames.Length + outNames.Length) * RowH + Pad;
+        int every = 4;
+        while (every * w < 26) every *= 2;
         for (int t = 0; t <= ticks; t++)
         {
-            ctx.DrawLine(GridPen, new Point(X(t), HeaderH - 2), new Point(X(t), bottom));
-            if (t < ticks && t % 4 == 0)
+            if (w >= 3 || t % every == 0) ctx.DrawLine(GridPen, new Point(X(t), HeaderH - 2), new Point(X(t), bottom));
+            if (t < ticks && t % every == 0)
                 ctx.DrawText(Mono(t.ToString(), Tokens.TextMuted, 9.5), new Point(X(t) + 2, 2));
         }
 

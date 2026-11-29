@@ -1,0 +1,28 @@
+{
+  "Completed": [],
+  "Circuits": {},
+  "Best": {},
+  "Settings": {
+    "SoundOn": true,
+    "Volume": 80,
+    "SignalFlow": true,
+    "StraightWires": false,
+    "RunSpeed": 0,
+    "Fullscreen": false,
+    "AutoUpdate": true,
+    "Language": "en"
+  },
+  "Earnings": {},
+  "Board": [],
+  "BoardSeed": 2045879848,
+  "BoardDraws": 0,
+  "CompanyName": null,
+  "Cash": 100,
+  "Accepted": [],
+  "CustomChips": [],
+  "Achievements": {},
+  "Stats": {},
+  "NandOnly": [],
+  "Programs": {},
+  "GuidesDone": []
+}

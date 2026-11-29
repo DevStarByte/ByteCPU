@@ -295,6 +295,8 @@ public static class Overlays
                 Section("boxes", "Chip workshop", "After the tutorial you can design your own parts: name a chip, pick its pins, build what's inside and save it. Your chips show up in the parts bar for contracts and the sandbox, priced at what their insides cost. Chips can hold memory too, up to 6 bits."),
                 Section("bug", "Debugging", "In the sandbox and the chip workshop, press Debug on the board (or F10) to step through your circuit. Each step moves the signal one part further: parts it hasn't reached are greyed out, and the ones it just reached are outlined. With memory on the board, stepping past the end ticks the clock."),
                 Section("crown", "Achievements", "Milestones for your progress and for clever or frugal builds, a few of them secret. See them all from the main menu."),
+                Section("code", "Programs", "Some jobs ask for a program instead of a board. Write one instruction per line in the program editor; it runs tick by tick on the CPU core you built in the tutorial. The fewer lines, the better your score."),
+                Section("layers", "Buses", "From the Arithmetic chapter on, numbers travel on buses: one thick wire for 4 bits, showing its value. Click a bus input to count it up. SPLIT4 and JOIN4 turn a bus into wires and back."),
                 Section("briefcase", "Contracts", "Once the tutorial is done, clients post jobs on the contract board: fridges, coffee machines, lifts, robots. Delivered contracts pay credits, and credits raise your rank so bigger clients will hire you."),
                 Section("command", "Controls", "Press F1 at any time to see every mouse and keyboard control."),
                 KeyList(),
@@ -760,7 +762,7 @@ public static class Overlays
         bool delivered = save.Completed.Contains(c.Id);
         bool accepted = save.Accepted.Contains(c.Id);
         var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 2, -18, 0) };
-        menu.Add(delivered ? Loc.T("Rebuild it cheaper") : accepted ? Loc.T("Continue the job") : Loc.F("Accept contract (+{0} cr now)", c.Payout), accept, "Enter");
+        menu.Add(delivered ? Loc.T(c.IsProgram ? "Write it shorter" : "Rebuild it cheaper") : accepted ? Loc.T("Continue the job") : Loc.F("Accept contract (+{0} cr now)", c.Payout), accept, "Enter");
         if (giveBack is not null) menu.Add(Loc.F("Give the job back (repay {0} cr)", c.Payout), giveBack);
         if (decline is not null) menu.Add(Loc.T("Decline offer"), decline);
         menu.Add(Loc.T("Back to the board"), back, "Esc");
@@ -770,9 +772,15 @@ public static class Overlays
             header,
             title,
             Body(Loc.T(c.Description)),
-            new StackPanel { Spacing = 4, Children = { Pins("Inputs", c.Inputs), Pins("Outputs", c.Outputs) } },
+            c.IsProgram
+                ? Body(Loc.T("A programming job: you write a program, and it runs on the CPU core you built."))
+                : new StackPanel { Spacing = 4, Children = { Pins("Inputs", c.Inputs), Pins("Outputs", c.Outputs) } },
             pay,
-            Body(Loc.T(delivered
+            Body(Loc.T(c.IsProgram
+                ? delivered
+                    ? "You've delivered this one. Come back any time to write it in fewer lines."
+                    : "A program costs nothing to run, so the whole fee is yours. Fewer lines make a better score."
+                : delivered
                 ? "You've delivered this one. A cheaper build raises your best profit, which counts toward your rank. It costs nothing to try."
                 : accepted
                     ? "The client has paid the fee. Your parts are paid from your company's money when you deliver. Give the job back and you repay the fee."

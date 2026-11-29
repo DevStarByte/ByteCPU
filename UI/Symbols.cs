@@ -95,7 +95,7 @@ public static class Symbols
             case "ALU4":
                 ctx.DrawGeometry(fill, pen, Alu(b));
                 break;
-            case "DECODE":
+            case "DECODE" or "DECODE2":
                 Block(ctx, b, pen, fill, "DEC");
                 break;
             case "EQ3":

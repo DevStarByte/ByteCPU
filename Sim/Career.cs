@@ -37,10 +37,11 @@ public static class Career
         ["Memory"] = ["Basics"],
         ["Registers"] = ["ALU", "Memory"],
         ["Processor"] = ["Registers"],
+        ["Input and output"] = ["Processor"],
     };
 
     /// <summary>Chapters whose lessons run on the clock, so memory parts are allowed in them.</summary>
-    public static readonly HashSet<string> ClockedChapters = ["Memory", "Registers", "Processor"];
+    public static readonly HashSet<string> ClockedChapters = ["Memory", "Registers", "Processor", "Input and output"];
 
     public static bool ChapterDone(string chapter, ISet<string> completed) =>
         Lessons.Where(l => l.Chapter == chapter).All(l => completed.Contains(l.Id));

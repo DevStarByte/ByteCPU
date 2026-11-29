@@ -158,5 +158,11 @@ static partial class De_
         ["Tight loop"] = "Enge Schleife",
         ["Deliver your first program."] = "Liefere dein erstes Programm ab.",
         ["Deliver the odometer in 2 instructions."] = "Liefere den Kilometerzähler mit 2 Befehlen ab.",
+
+        // ---------- Input and output, Bitsy 2 ----------
+        ["Self-driving"] = "Selbstfahrend",
+        ["Deliver the line follower program for Bitsy 2."] = "Liefere das Linienfolger-Programm für Bitsy 2 ab.",
+        ["Senses"] = "Sinne",
+        ["Finish the Input and output chapter."] = "Schließe das Kapitel „Ein- und Ausgabe“ ab.",
     };
 }

@@ -133,6 +133,11 @@ public sealed class GameScreen : UserControl
     };
     readonly TextBlock programWanted = new() { TextWrapping = TextWrapping.Wrap, FontFamily = Tokens.Mono, FontSize = 12 };
     readonly DispatcherTimer programSave = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    readonly TextBlock programWantedLabel = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
+    readonly TextBlock programReference = new() { FontFamily = Tokens.Mono, FontSize = 11.5, Foreground = Tokens.TextMuted, LineHeight = 17 };
+
+    /// <summary>The instructions the job's processor knows, for the editor.</summary>
+    int Opcodes => Programs.OpcodesFor(current.Program?.Core ?? Programs.CoreLevel);
 
     // Test results stay hidden until a run reveals them, row by row.
     int revealed;
@@ -1030,16 +1035,8 @@ public sealed class GameScreen : UserControl
             Children = { PanelHeader(Loc.T("Timing"), waveMeta), WithMargin(wave, new Thickness(6, 10, 10, 12)) },
         };
 
-        var reference = new TextBlock
-        {
-            FontFamily = Tokens.Mono, FontSize = 11.5, Foreground = Tokens.TextMuted, LineHeight = 17,
-            Text = string.Join("\n", new[]
-            {
-                "NOP    " + Loc.T("do nothing"), "LDI n  ACC = n", "ADD n  ACC = ACC + n", "SUB n  ACC = ACC − n",
-                "AND n  ACC = ACC AND n", "OR n   ACC = ACC OR n", "JMP n  " + Loc.T("jump to line n"), "JZ n   " + Loc.T("jump to line n if ACC is 0"),
-            }),
-        };
-        var wantedLabel = new TextBlock { Text = Loc.T("ACC has to go through"), FontSize = 12 };
+        var reference = programReference;
+        var wantedLabel = programWantedLabel;
         wantedLabel.Classes.Add("muted");
         programPanel.Child = new StackPanel
         {
@@ -1688,23 +1685,40 @@ public sealed class GameScreen : UserControl
     /// </summary>
     void LoadProgram()
     {
-        var core = Career.ById(Programs.CoreLevel);
+        var job = current.Program!;
+        var core = Career.ById(job.Core);
         var board = save.Circuits.TryGetValue(core.Id, out var built) && Library.IsValid(built, core)
             ? System.Text.Json.JsonSerializer.Deserialize<CircuitData>(System.Text.Json.JsonSerializer.Serialize(built))!
             : Library.NewCircuit(core);
         canvas.AvailableParts = [];
         canvas.Load(core, board);
         programBox.Text = save.Programs.TryGetValue(current.Id, out var text) ? text : "";
-        var job = current.Program!;
-        var shown = Programs.Wanted(job, job.Intro.Length + 2 * job.Cycle.Length);
-        programWanted.Text = string.Join(" → ", shown) + (job.Repeats ? " → …" + Loc.T(" (repeating)") : Loc.T(", then stay"));
+        if (job.Reactive)
+        {
+            // What OUT must answer to each sensor reading, in the order the sensors change.
+            programWantedLabel.Text = Loc.F("The sensors change every {0} ticks. By the end of each stretch, OUT must show", job.Segment);
+            programWanted.Text = string.Join("   ", job.Sensors!.Select(sv => $"IN {sv} → {job.Response!(sv)}"));
+        }
+        else
+        {
+            programWantedLabel.Text = Loc.T("ACC has to go through");
+            var shown = Programs.Wanted(job, job.Intro.Length + 2 * job.Cycle.Length);
+            programWanted.Text = string.Join(" → ", shown) + (job.Repeats ? " → …" + Loc.T(" (repeating)") : Loc.T(", then stay"));
+        }
+        var lines = new List<string>
+        {
+            "NOP    " + Loc.T("do nothing"), "LDI n  ACC = n", "ADD n  ACC = ACC + n", "SUB n  ACC = ACC − n",
+            "AND n  ACC = ACC AND n", "OR n   ACC = ACC OR n", "JMP n  " + Loc.T("jump to line n"), "JZ n   " + Loc.T("jump to line n if ACC is 0"),
+        };
+        if (Opcodes > 8) lines.AddRange(["IN     ACC = " + Loc.T("the sensors"), "OUT    " + Loc.T("output port = ACC")]);
+        programReference.Text = string.Join("\n", lines);
         UpdateProgramMeta();
     }
 
     void UpdateProgramMeta()
     {
-        var (_, error) = Programs.Assemble(programBox.Text ?? "");
-        int length = Programs.Length(programBox.Text ?? "");
+        var (_, error) = Programs.Assemble(programBox.Text ?? "", Opcodes);
+        int length = Programs.Length(programBox.Text ?? "", Opcodes);
         programMeta.Text = error is not null ? Loc.T("can't read it yet") : Loc.F("{0} of {1} lines", length, Programs.Size);
         readParts.Text = length.ToString();
         readPass.Text = Loc.T("not run");
@@ -1721,7 +1735,7 @@ public sealed class GameScreen : UserControl
         var text = programBox.Text ?? "";
         save.Programs[current.Id] = text;
         save.Save();
-        var (rom, error) = Programs.Assemble(text);
+        var (rom, error) = Programs.Assemble(text, Opcodes);
         if (error is not null)
         {
             Sound.Play(Sfx.Fail);
@@ -1730,53 +1744,72 @@ public sealed class GameScreen : UserControl
         }
         int id = ++runId;
         var core = canvas.Level;
-        var run = Programs.RunOn(canvas.Circuit, core, rom, job.Ticks);
-        var reference = Programs.Reference(rom, job.Ticks);
+        int ticks = job.RunTicks;
+        var run = Programs.RunOn(canvas.Circuit, core, job, rom);
+        var reference = Programs.Reference(job, rom);
+        var trace = run.Trace;
+        // Long sensor runs play several ticks per frame so a run stays a few seconds long.
+        int batch = Math.Max(1, ticks / 96);
         int Step() => save.Settings.RunSpeed switch { 1 => 25, 2 => 0, 3 => 160, _ => 70 };
 
         StopClock();
         SetRunning(true);
         testsStarted = true;
         nextButton.IsVisible = false;
-        ShowResult(true, Loc.T("Running your program"), Loc.F("Your processor runs it for {0} ticks, fetching the instruction at PC on every tick.", job.Ticks));
+        ShowResult(true, Loc.T("Running your program"), Loc.F("Your processor runs it for {0} ticks, fetching the instruction at PC on every tick.", ticks));
         canvas.ResetState();
         wave.Set(core, run.Inputs, run.Outputs, run.Outputs);
-        for (int t = 0; t < job.Ticks; t++)
+        for (int t = 0; t < ticks; t++)
         {
             canvas.SetInputs(run.Inputs[t]);
             int delay = Step();
-            if (delay > 0)
+            if (delay > 0 && (t % batch == 0 || t == ticks - 1))
             {
                 wave.Revealed = t + 1;
                 wave.LiveTick = t;
-                waveMeta.Text = Loc.F("tick {0}: PC {1}, ACC {2}", t, run.Pc[t], run.Acc[t]);
+                waveMeta.Text = job.Reactive
+                    ? Loc.F("tick {0}: IN {1}, OUT {2}", t, Programs.SensorAt(job, t), trace.Out[t])
+                    : Loc.F("tick {0}: PC {1}, ACC {2}", t, trace.Pc[t], trace.Acc[t]);
                 Sound.Play(Sfx.CasePass, 25);
                 await Task.Delay(delay);
                 if (id != runId) return;
             }
             canvas.Tick();
         }
-        wave.Revealed = job.Ticks;
+        wave.Revealed = ticks;
         wave.LiveTick = -1;
-        waveMeta.Text = Loc.F("{0} ticks", job.Ticks);
+        waveMeta.Text = Loc.F("{0} ticks", ticks);
         SetRunning(false);
 
-        var got = Programs.Collapse(run.Acc);
-        bool pass = !run.Cycle && Programs.Passes(job, run.Acc);
-        int bug = Enumerable.Range(0, job.Ticks).FirstOrDefault(t => run.Pc[t] != reference.Pc[t] || run.Acc[t] != reference.Acc[t], -1);
+        bool pass = !run.Cycle && Programs.Passes(job, trace);
+        int bug = Enumerable.Range(0, ticks).FirstOrDefault(t =>
+            trace.Pc[t] != reference.Pc[t] || trace.Acc[t] != reference.Acc[t] || job.Reactive && trace.Out[t] != reference.Out[t], -1);
         readPass.Text = pass ? Loc.T("pass") : Loc.T("fail");
-        Deliver(pass, run.Cycle, Loc.F("ACC went through all {0} values", Math.Min(got.Count, 99)), () => { }, () =>
+        string heading = job.Reactive
+            ? Loc.F("OUT answered all {0} readings", job.Sensors!.Length)
+            : Loc.F("ACC went through all {0} values", Programs.Collapse(trace.Acc).Count);
+        Deliver(pass, run.Cycle, heading, () => { }, () =>
         {
             if (bug >= 0)
             {
                 // The program may be fine; the processor didn't do what the instructions say.
                 ShowResult(false, Loc.T("Your processor went wrong"),
-                    Loc.T("On this tick your CPU core did something the instruction set doesn't say. Fix it in the CPU core lesson; its tests don't try every case."),
+                    Loc.T("On this tick your CPU core did something the instruction set doesn't say. Fix it in its lesson; the lesson's tests don't try every case."),
                     Loc.F("tick {0}: PC {1}, ACC {2}\nwanted  PC {3}, ACC {4}\nyours   PC {5}, ACC {6}", bug,
-                        run.Pc[Math.Max(0, bug - 1)], run.Acc[Math.Max(0, bug - 1)], reference.Pc[bug], reference.Acc[bug], run.Pc[bug], run.Acc[bug]));
+                        trace.Pc[Math.Max(0, bug - 1)], trace.Acc[Math.Max(0, bug - 1)], reference.Pc[bug], reference.Acc[bug], trace.Pc[bug], trace.Acc[bug]));
                 return;
             }
-            int at = Programs.FirstMismatch(job, run.Acc);
+            if (job.Reactive)
+            {
+                var wrong = Programs.WrongStretches(job, trace);
+                int k = wrong[0], last = (k + 1) * job.Segment - 1;
+                ShowResult(false, Loc.F("{0} of {1} readings answered", job.Sensors!.Length - wrong.Count, job.Sensors.Length),
+                    Loc.T("At the end of this stretch OUT showed the wrong value. Is the program fast enough to read IN and answer within the stretch?"),
+                    Loc.F("IN {0}\nwanted  OUT {1}\nyours   OUT {2}", job.Sensors[k], job.Response!(job.Sensors[k]), trace.Out[last]));
+                return;
+            }
+            var got = Programs.Collapse(trace.Acc);
+            int at = Programs.FirstMismatch(job, trace.Acc);
             var want = Programs.Wanted(job, Math.Max(at + 1, job.Intro.Length + (job.Repeats ? 2 * job.Cycle.Length : 0)));
             string Show(IEnumerable<int> v) => string.Join(" ", v.Take(Math.Max(at + 2, 8)));
             ShowResult(false, Loc.T("Not quite"),
@@ -1964,7 +1997,7 @@ public sealed class GameScreen : UserControl
                 save.Earnings[current.Id] = profit;
             // Fill free board slots: after the last lesson this opens the board, after a delivery it replaces the job.
             Career.RefillBoard(save);
-            int used = current.IsProgram ? Programs.Length(programBox.Text ?? "") : canvas.Circuit.PartCount;
+            int used = current.IsProgram ? Programs.Length(programBox.Text ?? "", Opcodes) : canvas.Circuit.PartCount;
             bool beatOwnBest = save.Best.TryGetValue(current.Id, out var best) && used < best;
             if (!save.Best.ContainsKey(current.Id) || beatOwnBest) save.Best[current.Id] = used;
             var parts = current.IsProgram ? [] : canvas.Circuit.Nodes.Where(n => !n.IsIO).ToList();

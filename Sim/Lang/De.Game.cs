@@ -181,7 +181,6 @@ static partial class De_
         ["fail"] = "durchgefallen",
         ["ACC went through all {0} values"] = "ACC hat alle {0} Werte durchlaufen",
         ["Your processor went wrong"] = "Dein Prozessor hat sich verrechnet",
-        ["On this tick your CPU core did something the instruction set doesn't say. Fix it in the CPU core lesson; its tests don't try every case."] = "In diesem Takt hat dein CPU-Kern etwas getan, was der Befehlssatz nicht vorsieht. Korrigier ihn in der Lektion CPU-Kern; deren Tests probieren nicht jeden Fall aus.",
         ["tick {0}: PC {1}, ACC {2}\nwanted  PC {3}, ACC {4}\nyours   PC {5}, ACC {6}"] = "Takt {0}: PC {1}, ACC {2}\ngewollt PC {3}, ACC {4}\ndeins   PC {5}, ACC {6}",
         ["Not quite"] = "Noch nicht ganz",
         ["ACC doesn't go round the pattern twice within the ticks. Make the loop shorter, or check that it jumps back."] = "ACC läuft das Muster innerhalb der Takte nicht zweimal durch. Mach die Schleife kürzer oder prüf, ob sie zurückspringt.",
@@ -193,8 +192,19 @@ static partial class De_
         ["Program ({0} instructions)"] = "Programm ({0} Befehle)",
         ["The program memory holds {0} instructions, one per line."] = "Der Programmspeicher fasst {0} Befehle, einen pro Zeile.",
         ["Line {0}: there's no instruction called {1}. The processor knows {2}."] = "Zeile {0}: Einen Befehl namens {1} gibt es nicht. Der Prozessor kennt {2}.",
-        ["Line {0}: NOP takes no number."] = "Zeile {0}: NOP nimmt keine Zahl.",
         ["Line {0}: {1} needs one number after it, like {1} 3."] = "Zeile {0}: {1} braucht genau eine Zahl dahinter, etwa {1} 3.",
         ["Line {0}: numbers are 4 bits here, 0 to 15."] = "Zeile {0}: Zahlen haben hier 4 Bits, 0 bis 15.",
+
+        // ---------- Input and output, Bitsy 2 ----------
+        ["Line {0}: {1} takes no number."] = "Zeile {0}: {1} nimmt keine Zahl.",
+        ["The sensors change every {0} ticks. By the end of each stretch, OUT must show"] = "Die Sensoren ändern sich alle {0} Takte. Am Ende jedes Abschnitts muss OUT zeigen",
+        ["the sensors"] = "die Sensoren",
+        ["output port = ACC"] = "Ausgangsport = ACC",
+        ["tick {0}: IN {1}, OUT {2}"] = "Takt {0}: IN {1}, OUT {2}",
+        ["OUT answered all {0} readings"] = "OUT hat auf alle {0} Messungen geantwortet",
+        ["On this tick your CPU core did something the instruction set doesn't say. Fix it in its lesson; the lesson's tests don't try every case."] = "In diesem Takt hat dein CPU-Kern etwas getan, was der Befehlssatz nicht vorsieht. Korrigier ihn in seiner Lektion; deren Tests probieren nicht jeden Fall aus.",
+        ["{0} of {1} readings answered"] = "{0} von {1} Messungen beantwortet",
+        ["At the end of this stretch OUT showed the wrong value. Is the program fast enough to read IN and answer within the stretch?"] = "Am Ende dieses Abschnitts zeigte OUT den falschen Wert. Ist das Programm schnell genug, um IN zu lesen und innerhalb des Abschnitts zu antworten?",
+        ["IN {0}\nwanted  OUT {1}\nyours   OUT {2}"] = "IN {0}\ngewollt OUT {1}\ndeins   OUT {2}",
     };
 }

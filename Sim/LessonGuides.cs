@@ -494,5 +494,40 @@ public static class LessonGuides
                 Q("PC = 8, the instruction is JZ 11, and ACC = 0. What is PC next?", ["9", "11", "0"], 1,
                     "ACC is zero, so JZ jumps to 11."),
             ]),
+
+        // ---------- Input and output ----------
+        ["io-decode"] = new("Talking to the world",
+            [
+                "So far your processor can only change its own accumulator. Real processors read buttons, sensors and keyboards, and drive motors, lights and screens. They do it through ports: a few wires in, a few wires out.",
+                "Two instructions do the job here. IN copies what the sensors read into ACC, where the program can work with it. OUT copies ACC to the output port, which holds it for the motors until the next OUT.",
+                "Eight opcodes need three bits; ten need four. The new bit OP3 tells the old instructions (OP3 = 0) apart from the new ones.",
+            ],
+            [
+                "When OP3 is 0, every output is DECODE's. When it's 1, WRITE, PASS, F0, F1 and JUMP must all be 0: AND each with NOT OP3.",
+                "IN is opcode 8 = 1000, OUT is 9 = 1001. Both have OP3 = 1 and OP2 = OP1 = 0; OP0 tells them apart.",
+            ],
+            [
+                Q("Which opcode is OUT?", ["8", "9", "10"], 1,
+                    "IN is 8 and OUT is 9."),
+                Q("OP = 12. What does the decoder do?", ["The same as 4 (AND)", "Nothing: all outputs are 0", "IN"], 1,
+                    "Opcodes 10 to 15 do nothing on this processor."),
+            ]),
+
+        ["io-cpu"] = new("A processor with senses",
+            [
+                "Two small changes turn your core into one that can sense and act. On an IN instruction, ACC must take the value of the IN port: one more MUX4 in front of the accumulator picks it. And ACC has to load on IN as well as on WRITE.",
+                "The output port is a REG4 of its own. Its D is ACC; it loads only on OUT. Whatever it holds stays on the OUT pins, so a motor keeps running while the program gets on with other things.",
+            ],
+            [
+                "Start from your CPU core: double-click it in a contract to look inside, or rebuild it here.",
+                "ACC's LOAD is WRITE OR IN.",
+                "The test plays a program with IN and OUT while the sensors change every few ticks.",
+            ],
+            [
+                Q("ACC = 5 and the instruction is OUT. What happens to ACC?", ["It becomes 0", "It stays 5", "It takes IN"], 1,
+                    "OUT only copies ACC to the port. ACC doesn't change."),
+                Q("The program did OUT with ACC = 3, then LDI 7. What does the OUT port show?", ["3", "7", "0"], 0,
+                    "The port keeps what it got on the last OUT until the next one."),
+            ]),
     };
 }

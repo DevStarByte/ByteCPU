@@ -49,6 +49,9 @@ public static class Library
         new() { Name = "DECODE", Summary = "The instruction decoder: turns the 3-bit opcode (and the zero flag Z) into the control lines that steer the processor.", Cost = 30,
                 Inputs = ["OP0", "OP1", "OP2", "Z"], Outputs = ["WRITE", "PASS", "F0", "F1", "JUMP"],
                 Eval = i => Decode(N(i, 0, 3), i[3]), Category = ChipCategory.Routing },
+        new() { Name = "DECODE2", Summary = "The decoder for CPU core 2: a 4-bit opcode with IN (8) and OUT (9) on top of the first eight. IN loads ACC from the sensors, OUT copies ACC to the output port.", Cost = 40,
+                Inputs = ["OP0", "OP1", "OP2", "OP3", "Z"], Outputs = ["WRITE", "PASS", "F0", "F1", "JUMP", "IN", "OUT"],
+                Eval = i => Decode2(N(i, 0, 4), i[4]), Category = ChipCategory.Routing },
         // Memory parts: their outputs are what they stored on the previous clock tick.
         new() { Name = "REG", Summary = "Memory: on each clock tick, stores D. Q shows what D was one tick ago.", Cost = 5, Inputs = ["D"], Outputs = ["Q"], Category = ChipCategory.Memory,
                 StateBits = 1, Next = (i, s) => i[0] ? 1 : 0, Eval = _ => [false] },
@@ -118,6 +121,7 @@ public static class Library
 
     /// <summary>Programming jobs run on the CPU core, so they show its terminals.</summary>
     static readonly string[] CoreInputs = ["OP0", "OP1", "OP2", "N"], CoreOutputs = ["PC", "ACC"];
+    static readonly string[] Core2Inputs = ["OP0", "OP1", "OP2", "OP3", "N", "IN"], Core2Outputs = ["PC", "ACC", "OUT"];
 
     /// <summary>Pin names for a number: Pins("A", 4) is A0, A1, A2, A3 (A0 is the low bit).</summary>
     static string[] Pins(string name, int count) => Enumerable.Range(0, count).Select(b => name + b).ToArray();
@@ -149,6 +153,32 @@ public static class Library
     /// <summary>DECODE's control lines for an opcode: WRITE, PASS, F0, F1, JUMP.</summary>
     static bool[] Decode(int op, bool zero) =>
         [op is >= LDI and <= OR, op == LDI, Bit(op, 0), Bit(op, 2), op == JMP || op == JZ && zero];
+
+    /// <summary>DECODE2's control lines: the first eight opcodes as before, then IN (8) and OUT (9); 10 to 15 do nothing.</summary>
+    static bool[] Decode2(int op, bool zero) =>
+        op < 8 ? [.. Decode(op, zero), false, false] : [false, false, false, false, false, op == 8, op == 9];
+
+    /// <summary>
+    /// CPU core 2's test: a program from ROM with the sensors changing as it runs. Inputs are OP3..OP0, N and
+    /// IN; the outputs PC, ACC and OUT as a correct processor shows them before each tick.
+    /// </summary>
+    static SequenceTest Core2Test(int[] program, int[] sensors, int segment)
+    {
+        var rom = new int[Programs.Size];
+        program.CopyTo(rom, 0);
+        var job = new ProgramJob([], []) { Core = Programs.Core2Level, Sensors = sensors, Segment = segment, Response = _ => 0 };
+        var trace = Programs.Reference(job, rom);
+        int ticks = job.RunTicks;
+        var ins = new bool[ticks][];
+        var exp = new bool[ticks][];
+        for (int t = 0; t < ticks; t++)
+        {
+            int instruction = rom[trace.Pc[t]];
+            ins[t] = Evaluator.Row(Programs.OpOf(instruction) | Programs.NOf(instruction) << 4 | Programs.SensorAt(job, t) << 8, 12);
+            exp[t] = Evaluator.Row(trace.Pc[t] | trace.Acc[t] << 4 | trace.Out[t] << 8, 12);
+        }
+        return new SequenceTest(ins, exp);
+    }
 
     /// <summary>One instruction as an input row: OP2..OP0 then N3..N0.</summary>
     static long I(int op, int n) => op | n << 3;
@@ -301,6 +331,17 @@ public static class Library
             Sequence = Program([I(LDI, 5), I(ADD, 3), I(SUB, 1), I(AND, 6), I(OR, 1), I(NOP, 0), I(JZ, 0), I(SUB, 7),
                                 I(JZ, 11), I(LDI, 15), I(NOP, 0), I(ADD, 2), I(JMP, 14), I(LDI, 9), I(SUB, 3), I(JMP, 1)], 24),
             Description = "Put it all together: a processor that runs a program.\n\nOn every tick the program memory hands you the instruction at address PC, as OP and N. Run it: the decoder sets the control lines, the ALU works out ACC (op) N, and the program counter moves on or jumps.\n\nPC and ACC both start at 0 and must show the values before each instruction runs. Z is whether ACC is 0 right now.\n\nParts: PC4, REG4 for ACC, DECODE, ALU4, ZERO4, and MUX4 to load N directly for LDI." },
+
+        // ---------- Input and output: a processor that senses and acts ----------
+        new() { Id = "io-decode", Kind = LevelKind.Lesson, Chapter = "Input and output", Title = "I/O decoder", Unlocks = "DECODE2",
+            Inputs = ["OP0", "OP1", "OP2", "OP3", "Z"], Outputs = ["WRITE", "PASS", "F0", "F1", "JUMP", "IN", "OUT"], Spec = Chips["DECODE2"].Eval,
+            Description = "A processor that only talks to itself isn't much use. Two new instructions connect it to the world:\n\n8 IN   ACC = the sensors on the IN port\n9 OUT  the OUT port = ACC\n\nThat needs a fourth opcode bit, OP3. Opcodes 0 to 7 work as before. For 8 and up, every old control line is 0, IN is 1 only for opcode 8, and OUT only for opcode 9. 10 to 15 do nothing.\n\nHint: your DECODE does the first eight. Switch its outputs off when OP3 is 1." },
+        new() { Id = "io-cpu", Kind = LevelKind.Lesson, Chapter = "Input and output", Title = "CPU core 2",
+            Inputs = Core2Inputs, InputWidths = [1, 1, 1, 1, 4, 4], Outputs = Core2Outputs, OutputWidths = [4, 4, 4],
+            Sequence = Core2Test([Programs.Encode(Programs.IN, 0), Programs.Encode(Programs.OUT, 0), Programs.Encode(Programs.SUB, 5),
+                Programs.Encode(Programs.JZ, 6), Programs.Encode(Programs.LDI, 9), Programs.Encode(Programs.OUT, 0), Programs.Encode(Programs.JMP, 0)],
+                [5, 3, 5, 12, 0], 6),
+            Description = "Your CPU core, with a way in and a way out.\n\nIN brings 4 bits from the sensors. On an IN instruction, ACC takes the value of IN instead of N or the ALU's result. OUT is the output port: a register that takes ACC on an OUT instruction and keeps it until the next one. Motors and lights hang off it.\n\nPC, ACC and OUT all start at 0. The test runs a program that reads the sensors while they change.\n\nParts: rebuild your CPU core with DECODE2, add a MUX4 so IN can reach ACC, and a REG4 for the OUT port." },
 
         // ---------- Contracts: real devices for (fictional) clients ----------
         new() { Id = "fridge-door", Kind = LevelKind.Contract, Budget = 15, Title = "Fridge door module",
@@ -534,11 +575,33 @@ public static class Library
             Inputs = CoreInputs, InputWidths = [1, 1, 1, 4], Outputs = CoreOutputs, OutputWidths = [4, 4],
             Program = new([], [0, 2, 4, 6, 8, 10, 12, 14]),
             Description = "The wheel sensor ticks every 10 cm, and the display counts in twos: 0, 2, 4 up to 14, then back to 0 and on again.\n\nYou'll be surprised how short this can be. What happens when you add 2 to 14 on 4 bits?" },
-        new() { Id = "bp-patrol", Kind = LevelKind.Contract, Story = true, Finale = true, Title = "Patrol lights",
+        new() { Id = "bp-patrol", Kind = LevelKind.Contract, Story = true, Title = "Patrol lights",
             Client = "Bitsy Robotics", Contact = "Juno Reyes, founder", Payout = 2000, MinCredits = 1400, Requires = ["bp-odometer"],
             Inputs = CoreInputs, InputWidths = [1, 1, 1, 4], Outputs = CoreOutputs, OutputWidths = [4, 4],
             Program = new([0], [1, 2, 4, 8, 4, 2]),
-            Description = "The last piece before Bitsy 2 ships with your processor inside: the light bar. One light runs from end to end and back, like a scanner: 1, 2, 4, 8, 4, 2, then 1 again, forever.\n\nThe four lights are the four bits of ACC." },
+            Description = "Bitsy 2 is nearly ready, with your processor inside. Next up: the light bar. One light runs from end to end and back, like a scanner: 1, 2, 4, 8, 4, 2, then 1 again, forever.\n\nThe four lights are the four bits of ACC." },
+
+        // Bitsy 2: programs that read the robot's sensors and drive its motors through CPU core 2.
+        new() { Id = "b2-echo", Kind = LevelKind.Contract, Story = true, Title = "Remote control",
+            Client = "Bitsy Robotics", Contact = "Juno Reyes, founder", Payout = 900, MinCredits = 1400, Requires = ["bp-patrol", "io-cpu"],
+            Inputs = Core2Inputs, InputWidths = [1, 1, 1, 1, 4, 4], Outputs = Core2Outputs, OutputWidths = [4, 4, 4],
+            Program = ProgramJob.React([3, 0, 9, 15, 6, 1], s => s),
+            Description = "Bitsy 2 has your new core inside, wired to the robot: the radio receiver on IN, the four motor and light outputs on OUT.\n\nFirst, plain remote control: whatever comes in on IN goes straight out on OUT. The radio changes its value every 24 ticks, and by the end of each stretch OUT must show it." },
+        new() { Id = "b2-bumper", Kind = LevelKind.Contract, Story = true, Title = "Bumper reflex",
+            Client = "Bitsy Robotics", Contact = "Juno Reyes, founder", Payout = 1000, MinCredits = 1400, Requires = ["b2-echo"],
+            Inputs = Core2Inputs, InputWidths = [1, 1, 1, 1, 4, 4], Outputs = Core2Outputs, OutputWidths = [4, 4, 4],
+            Program = ProgramJob.React([0, 1, 0, 2, 3, 0, 2], s => s == 0 ? 3 : 0),
+            Description = "Remember the bumper board you built for the first Bitsy? Now it's a few lines of code.\n\nIN: bit 0 is the left bumper, bit 1 the right one. OUT: bits 0 and 1 drive the two motors.\n\nWhile no bumper is pressed, drive (OUT = 3). As soon as either one is, stop (OUT = 0)." },
+        new() { Id = "b2-battery", Kind = LevelKind.Contract, Story = true, Title = "Battery saver",
+            Client = "Bitsy Robotics", Contact = "Juno Reyes, founder", Payout = 1100, MinCredits = 1400, Requires = ["b2-bumper"],
+            Inputs = Core2Inputs, InputWidths = [1, 1, 1, 1, 4, 4], Outputs = Core2Outputs, OutputWidths = [4, 4, 4],
+            Program = ProgramJob.React([15, 9, 4, 3, 7, 1, 0, 12], s => s < 4 ? 8 : 3),
+            Description = "IN now carries the battery level, 0 (empty) to 15 (full).\n\nAbove 3, keep driving: OUT = 3. At 3 or below, head for the charger: OUT = 8 (bit 3 is the go-home signal).\n\nHint: there's no compare instruction. Which bits does a number below 4 have?" },
+        new() { Id = "b2-line", Kind = LevelKind.Contract, Story = true, Finale = true, Title = "Line follower 2",
+            Client = "Bitsy Robotics", Contact = "Juno Reyes, founder", Payout = 2500, MinCredits = 1400, Requires = ["b2-battery"],
+            Inputs = Core2Inputs, InputWidths = [1, 1, 1, 1, 4, 4], Outputs = Core2Outputs, OutputWidths = [4, 4, 4],
+            Program = ProgramJob.React([2, 1, 2, 4, 0, 2, 4, 1], s => s switch { 2 => 3, 1 => 2, 4 => 1, _ => 0 }),
+            Description = "The job that started it all, back as a program: follow the tape on the floor. This is the last one before Bitsy 2 ships.\n\nIN: bit 0 is the left sensor, bit 1 the centre, bit 2 the right. One of them sees the line, or none.\n\nOUT: centre → 3 (straight ahead), left → 2 (turn left), right → 1 (turn right), no line → 0 (stop).\n\nYour program has 16 lines and 24 ticks to answer each reading. Keep it tight." },
 
         new() { Id = "sandbox", Kind = LevelKind.Sandbox, Title = "Sandbox",
             Inputs = ["IN0", "IN1", "IN2", "IN3"], Outputs = ["OUT0", "OUT1", "OUT2", "OUT3"],

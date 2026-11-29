@@ -273,5 +273,14 @@ static partial class De_
         ["A chip can have at most {0} output bits in all."] = "Ein Chip kann insgesamt höchstens {0} Ausgangsbits haben.",
         ["Finish these chapters first: {0}."] = "Schließ zuerst diese Kapitel ab: {0}.",
         ["{0} (after {1})"] = "{0} (nach {1})",
+
+        // ---------- Input and output, Bitsy 2 ----------
+        ["Programs"] = "Programme",
+        ["Some jobs ask for a program instead of a board. Write one instruction per line in the program editor; it runs tick by tick on the CPU core you built in the tutorial. The fewer lines, the better your score."] = "Manche Aufträge wollen ein Programm statt einer Platine. Schreib einen Befehl pro Zeile in den Programmeditor; er läuft Takt für Takt auf dem CPU-Kern, den du im Tutorial gebaut hast. Je weniger Zeilen, desto besser deine Wertung.",
+        ["From the Arithmetic chapter on, numbers travel on buses: one thick wire for 4 bits, showing its value. Click a bus input to count it up. SPLIT4 and JOIN4 turn a bus into wires and back."] = "Ab dem Kapitel „Arithmetik“ reisen Zahlen auf Bussen: eine dicke Leitung für 4 Bits, die ihren Wert zeigt. Klick auf einen Bus-Eingang, um hochzuzählen. SPLIT4 und JOIN4 machen aus einem Bus Leitungen und zurück.",
+        ["Write it shorter"] = "Kürzer schreiben",
+        ["A programming job: you write a program, and it runs on the CPU core you built."] = "Ein Programmierauftrag: Du schreibst ein Programm, und es läuft auf dem CPU-Kern, den du gebaut hast.",
+        ["You've delivered this one. Come back any time to write it in fewer lines."] = "Den hast du abgeliefert. Komm jederzeit zurück und schreib ihn in weniger Zeilen.",
+        ["A program costs nothing to run, so the whole fee is yours. Fewer lines make a better score."] = "Ein Programm kostet nichts im Betrieb, also gehört dir das ganze Honorar. Weniger Zeilen ergeben eine bessere Wertung.",
     };
 }

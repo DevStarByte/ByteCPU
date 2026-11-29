@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=ByteCPU
-Comment=Build a graphics chip from a single NAND gate
+Comment=Build a processor from a single NAND gate
 Exec=bytecpu
 Terminal=false
 Categories=Game;LogicGame;Education;
-Keywords=logic;circuit;gates;puzzle;gpu;
+Keywords=logic;circuit;gates;puzzle;cpu;processor;
 Icon=bytecpu
 StartupWMClass=ByteCPU

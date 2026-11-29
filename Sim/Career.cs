@@ -95,6 +95,7 @@ public static class Career
         switch (level.Kind)
         {
             case LevelKind.Sandbox:
+            case LevelKind.Workshop:
                 return true;
             case LevelKind.Lesson:
                 var lessons = Lessons.ToList();

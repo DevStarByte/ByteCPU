@@ -998,20 +998,32 @@ public sealed class GameScreen : UserControl
         syncingNav = true;
         var lessonList = Career.Lessons.ToList();
 
-        // Sections: the tutorial, what's on offer right now, what you've delivered, and the sandbox.
-        var groups = new List<(string Title, List<Level> Items)> { ("Tutorial", lessonList) };
-        if (Career.TutorialDone(save.Completed))
+        // The sidebar only lists the mode being played: lessons in the tutorial, offers and deliveries on
+        // contracts, the free builds in the sandbox. Switching modes goes through the main menu.
+        var groups = new List<(string Title, List<Level> Items)>();
+        switch (current.Kind)
         {
-            var offers = new List<Level>();
-            if (Career.FeaturedStory(save.Completed) is { } story) offers.Add(story);
-            offers.AddRange(Career.Offers(save));
-            if (current.Kind == LevelKind.Contract && !save.Completed.Contains(current.Id) && !offers.Contains(current)) offers.Add(current);
-            groups.Add(("Contracts", offers));
-            var delivered = Career.Contracts.Where(c => save.Completed.Contains(c.Id)).ToList();
-            if (delivered.Count > 0) groups.Add(("Delivered", delivered));
+            case LevelKind.Lesson:
+                groups.Add(("Tutorial", lessonList));
+                break;
+            case LevelKind.Contract:
+                var offers = new List<Level>();
+                if (Career.FeaturedStory(save.Completed) is { } story) offers.Add(story);
+                offers.AddRange(Career.Offers(save));
+                if (!save.Completed.Contains(current.Id) && !offers.Contains(current)) offers.Add(current);
+                groups.Add(("Contracts", offers));
+                var delivered = Career.Contracts.Where(c => save.Completed.Contains(c.Id)).ToList();
+                if (delivered.Count > 0) groups.Add(("Delivered", delivered));
+                break;
+            case LevelKind.Workshop:
+                var chips = save.CustomChips.Select(c => c.Name == current.Title ? current : Workshop.LevelFor(c)).ToList();
+                if (!chips.Contains(current)) chips.Insert(0, current); // a new chip that isn't saved yet
+                groups.Add(("Workshop", chips));
+                break;
+            default:
+                groups.Add(("Free build", Library.Levels.Where(l => l.IsSandbox).ToList()));
+                break;
         }
-        if (current.Kind == LevelKind.Workshop) groups.Add(("Workshop", [current]));
-        groups.Add(("Free build", Library.Levels.Where(l => l.IsSandbox).ToList()));
 
         sections.Children.Clear();
         navLists.Clear();
@@ -1021,7 +1033,7 @@ public sealed class GameScreen : UserControl
             list.Classes.Add("nav");
             list.SelectionChanged += (_, _) =>
             {
-                if (!syncingNav && list.SelectedItem is ListBoxItem { Tag: Level l } && l != current) LoadLevel(l);
+                if (!syncingNav && list.SelectedItem is ListBoxItem { Tag: Level l } && l.Id != current.Id) LoadLevel(l);
             };
             navLists.Add(list);
             sections.Children.Add(new StackPanel
@@ -1044,6 +1056,7 @@ public sealed class GameScreen : UserControl
                         : level.Kind switch
                         {
                             LevelKind.Sandbox => new Icon { Kind = "layers", Size = 14, Foreground = Tokens.TextMuted },
+                            LevelKind.Workshop => new Icon { Kind = "boxes", Size = 14, Foreground = Tokens.TextMuted },
                             LevelKind.Contract => new Icon { Kind = level.Story ? "star" : "briefcase", Size = 13, Foreground = level.Story ? Tokens.Pulse : Tokens.TextMuted },
                             _ => new TextBlock { Text = $"{lessonList.IndexOf(level) + 1:00}", FontFamily = Tokens.Mono, FontSize = 11, Foreground = Tokens.TextMuted, VerticalAlignment = VerticalAlignment.Center },
                         };
@@ -1076,7 +1089,7 @@ public sealed class GameScreen : UserControl
                     ToolTip.SetTip(item, Loc.T(Career.LockReason(level, save)));
                     ToolTip.SetShowOnDisabled(item, true);
                 }
-                if (level == current) selected = item;
+                if (level.Id == current.Id) selected = item;
                 items.Add(item);
             }
             list.ItemsSource = items;
@@ -1092,7 +1105,8 @@ public sealed class GameScreen : UserControl
         solvedMeta.Text = $"{Loc.T(rank.Title)}, {credits} cr";
         campaignBar.Value = next is null ? 1 : (double)(credits - rank.Credits) / (next.Credits - rank.Credits);
         nextRankText.Text = next is null ? Loc.T("Top rank reached") : Loc.F("{0} at {1} cr", Loc.T(next.Title), next.Credits);
-        if (!Career.TutorialDone(save.Completed))
+        // In the tutorial the card tracks lessons; everywhere else it tracks rank.
+        if (current.Kind == LevelKind.Lesson)
         {
             int done = Career.Lessons.Count(l => save.Completed.Contains(l.Id));
             nextRankText.Text = Loc.F("Tutorial {0}/{1} lessons", done, Career.Lessons.Count());
@@ -1351,6 +1365,7 @@ public sealed class GameScreen : UserControl
         resultBody.Text = body;
         resultDetail.Text = detail;
         resultDetail.IsVisible = detail.Length > 0;
+        nextButton.IsVisible = false; // a passed lesson turns it back on
     }
 
     /// <summary>Starts a test run (used by the --autorun developer flag).</summary>

@@ -16,9 +16,11 @@ namespace ByteGPU.UI;
 public sealed class MainWindow : Window
 {
     readonly SaveGame save = SaveGame.Load();
-    readonly TitleScreen title;
-    readonly CareerScreen career;
-    readonly GameScreen game;
+    TitleScreen title = null!;
+    CareerScreen career = null!;
+    GameScreen game = null!;
+    CareerScreen.Mode careerMode;
+    readonly Panel screens = new();
     readonly Panel overlayLayer = new();
     readonly StackPanel toasts = new()
     {
@@ -42,6 +44,8 @@ public sealed class MainWindow : Window
         MinHeight = 640;
         Background = Tokens.BgBase;
 
+        save.Settings.Language ??= Loc.SystemDefault();
+        Loc.Language = save.Settings.Language;
         ApplySettings();
         Workshop.RegisterAll(save);
         Career.Migrate(save);
@@ -53,12 +57,23 @@ public sealed class MainWindow : Window
         {
             if (Updater.ReadyVersion is not { } v || announcedUpdate) return;
             announcedUpdate = true;
-            ShowNotice("download", "Update ready", $"Version {v} is downloaded. Choose Restart to update on the main menu.", "Update");
+            ShowNotice("download", Loc.T("Update ready"), Loc.F("Version {0} is downloaded. Choose Restart to update on the main menu.", v), Loc.T("Update"));
             if (currentScreen == title) title.Show();
         });
         if (save.Settings.AutoUpdate)
             DispatcherTimer.RunOnce(() => _ = Updater.CheckAsync(), TimeSpan.FromSeconds(3));
 
+        BuildScreens();
+        Content = new Panel { Children = { screens, overlayLayer, toasts } };
+
+        var direct = startLevel is null ? null : Library.Levels.FirstOrDefault(l => l.Id == startLevel);
+        if (direct is not null) Play(direct);
+        else ShowTitle();
+    }
+
+    /// <summary>Creates the title, career and play screens (again after the language changes).</summary>
+    void BuildScreens()
+    {
         title = new TitleScreen(save);
         career = new CareerScreen(save);
         game = new GameScreen(save);
@@ -100,17 +115,13 @@ public sealed class MainWindow : Window
         game.WorkshopRequested += () => ShowCareer(CareerScreen.Mode.Workshop);
         game.Passed += r => DispatcherTimer.RunOnce(() => ShowLevelComplete(r), TimeSpan.FromMilliseconds(650));
 
-        var screens = new Panel { Children = { title, career, game } };
+        screens.Children.Clear();
+        screens.Children.AddRange([title, career, game]);
         foreach (Control s in screens.Children)
         {
             s.IsVisible = false;
             s.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220) }];
         }
-        Content = new Panel { Children = { screens, overlayLayer, toasts } };
-
-        var direct = startLevel is null ? null : Library.Levels.FirstOrDefault(l => l.Id == startLevel);
-        if (direct is not null) Play(direct);
-        else ShowTitle();
     }
 
     /// <summary>Starts a test run on the play screen (used by the --autorun developer flag).</summary>
@@ -136,6 +147,7 @@ public sealed class MainWindow : Window
                 break;
             case "pause": ShowPause(); break;
             case "settings": ShowSettings(); break;
+            case var lang when lang.StartsWith("lang:"): ShowSettings(); ChangeLanguage(lang[5..]); break;
             case "howto": ShowHowTo(); break;
             case "controls": ShowControls(); break;
             case var g when g.StartsWith("guide:"):
@@ -193,6 +205,7 @@ public sealed class MainWindow : Window
 
     void ShowCareer(CareerScreen.Mode mode)
     {
+        careerMode = mode;
         SwitchTo(career);
         career.Show(mode);
     }
@@ -280,7 +293,7 @@ public sealed class MainWindow : Window
     {
         if (LessonGuides.For(level.Id) is not { } guide) return;
         var lessons = Career.Lessons.ToList();
-        PushOverlay(GuideCard.Build(level, guide, $"Lesson {lessons.IndexOf(level) + 1} of {lessons.Count}", required,
+        PushOverlay(GuideCard.Build(level, guide, Loc.F("Lesson {0} of {1}", lessons.IndexOf(level) + 1, lessons.Count), required,
             start: () =>
             {
                 if (save.GuidesDone.Add(level.Id)) save.Save();
@@ -319,7 +332,31 @@ public sealed class MainWindow : Window
             save.Save();
             game.SyncSettings();
         },
+        languageChanged: ChangeLanguage,
         done: CloseOverlay));
+
+    /// <summary>
+    /// Switches the language: every screen is built again in the new language, the player stays where
+    /// they were (same screen, same board), and the settings card opens again on top.
+    /// </summary>
+    void ChangeLanguage(string code)
+    {
+        if (code == Loc.Language) return;
+        save.Settings.Language = code;
+        Loc.Language = code;
+        save.Save();
+        // Remember where the player is before the screens are replaced.
+        bool inGame = currentScreen == game, inCareer = currentScreen == career;
+        var level = game.Current;
+        CloseAllOverlays();
+        title.Hide();
+        currentScreen = null;
+        BuildScreens();
+        if (inGame) Play(level);
+        else if (inCareer) ShowCareer(careerMode);
+        else ShowTitle();
+        ShowSettings();
+    }
 
     void ShowLevelComplete(LevelPassed r)
     {
@@ -348,7 +385,7 @@ public sealed class MainWindow : Window
 
     bool announcedUpdate;
 
-    void ShowToast(Achievement a) => ShowNotice(a.Icon, a.Title, a.Description, "Achievement unlocked", Sfx.Achievement);
+    void ShowToast(Achievement a) => ShowNotice(a.Icon, Loc.T(a.Title), Loc.T(a.Description), Loc.T("Achievement unlocked"), Sfx.Achievement);
 
     /// <summary>A pop-up card in the top-right corner; it fades away after a few seconds.</summary>
     void ShowNotice(string iconKind, string heading, string body, string kicker, Sfx? sound = null)

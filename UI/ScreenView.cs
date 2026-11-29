@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
+using ByteGPU.Sim;
 
 namespace ByteGPU.UI;
 
@@ -109,9 +110,9 @@ public sealed class ScreenView : Control
     {
         if (Target is null) return;
         double cell = Cell, size = cell * 8;
-        string suffix = frames > 1 ? $"  frame {frame}" : "";
-        DrawScreen(ctx, new Point(0, TitleH), cell, Target, null, int.MaxValue, "Target" + suffix);
-        DrawScreen(ctx, new Point(size + Gap, TitleH), cell, Got, Target, Reveal, "Your GPU");
+        string title = frames > 1 ? Loc.F("Target  frame {0}", frame) : Loc.T("Target");
+        DrawScreen(ctx, new Point(0, TitleH), cell, Target, null, int.MaxValue, title);
+        DrawScreen(ctx, new Point(size + Gap, TitleH), cell, Got, Target, Reveal, Loc.T("Your GPU"));
     }
 
     void DrawScreen(DrawingContext ctx, Point o, double cell, bool[][]? px, bool[][]? compare, int reveal, string title)

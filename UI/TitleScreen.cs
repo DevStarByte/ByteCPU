@@ -57,7 +57,7 @@ public sealed class TitleScreen : UserControl
             Text = "BYTEGPU", FontFamily = Tokens.Display, FontWeight = FontWeight.Bold,
             FontSize = 84, LetterSpacing = 14, Margin = new Thickness(-4, 0, 0, 0),
         };
-        var tagline = new TextBlock { Text = "Build a graphics chip from a single NAND gate.", FontSize = 17, Margin = new Thickness(0, 0, 0, 30) };
+        var tagline = new TextBlock { Text = Loc.T("Build a graphics chip from a single NAND gate."), FontSize = 17, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 30) };
         tagline.Classes.Add("subtitle");
 
         var footer = new StackPanel
@@ -108,7 +108,7 @@ public sealed class TitleScreen : UserControl
     {
         menu.Children.Clear();
         if (Updater.ReadyVersion is { } ready)
-            menu.Add("Restart to update", () => UpdateChosen?.Invoke(), $"version {ready}");
+            menu.Add(Loc.T("Restart to update"), () => UpdateChosen?.Invoke(), Loc.F("version {0}", ready));
         var done = save.Completed;
         var next = Career.NextUp(save);
         bool tutorialDone = Career.TutorialDone(done);
@@ -117,38 +117,38 @@ public sealed class TitleScreen : UserControl
         int credits = Career.Credits(save);
 
         if (lessonsDone == 0)
-            menu.Add("Start the tutorial", () => ContinueChosen?.Invoke(), "Lesson 01");
+            menu.Add(Loc.T("Start the tutorial"), () => ContinueChosen?.Invoke(), Loc.F("Lesson {0:00}", 1));
         else
-            menu.Add("Continue", () => ContinueChosen?.Invoke(), next.Kind switch
+            menu.Add(Loc.T("Continue"), () => ContinueChosen?.Invoke(), next.Kind switch
             {
-                LevelKind.Lesson => $"Lesson {Career.Lessons.ToList().IndexOf(next) + 1:00} {next.Title}",
-                LevelKind.Contract => next.Title,
-                _ => "Free build",
+                LevelKind.Lesson => Loc.F("Lesson {0:00} {1}", Career.Lessons.ToList().IndexOf(next) + 1, Loc.T(next.Title)),
+                LevelKind.Contract => Loc.T(next.Title),
+                _ => Loc.T("Free build"),
             });
-        menu.Add("Tutorial", () => TutorialChosen?.Invoke(), $"{lessonsDone}/{lessonCount}");
-        var contracts = menu.Add("Contracts", () => ContractsChosen?.Invoke(),
-            tutorialDone ? $"{credits} cr" : "Finish the tutorial", enabled: tutorialDone);
+        menu.Add(Loc.T("Tutorial"), () => TutorialChosen?.Invoke(), $"{lessonsDone}/{lessonCount}");
+        var contracts = menu.Add(Loc.T("Contracts"), () => ContractsChosen?.Invoke(),
+            tutorialDone ? $"{credits} cr" : Loc.T("Finish the tutorial"), enabled: tutorialDone);
         if (!tutorialDone)
         {
-            ToolTip.SetTip(contracts, "Clients only hire engineers who finished the tutorial.");
+            ToolTip.SetTip(contracts, Loc.T("Clients only hire engineers who finished the tutorial."));
             ToolTip.SetShowOnDisabled(contracts, true);
         }
-        var workshop = menu.Add("Chip workshop", () => WorkshopChosen?.Invoke(),
-            tutorialDone ? $"{save.CustomChips.Count} chips" : "Finish the tutorial", enabled: tutorialDone);
+        var workshop = menu.Add(Loc.T("Chip workshop"), () => WorkshopChosen?.Invoke(),
+            tutorialDone ? Loc.F("{0} chips", save.CustomChips.Count) : Loc.T("Finish the tutorial"), enabled: tutorialDone);
         if (!tutorialDone)
         {
-            ToolTip.SetTip(workshop, "Learn the basic chips in the tutorial first, then design your own.");
+            ToolTip.SetTip(workshop, Loc.T("Learn the basic chips in the tutorial first, then design your own."));
             ToolTip.SetShowOnDisabled(workshop, true);
         }
-        menu.Add("Sandbox", () => SandboxChosen?.Invoke());
-        menu.Add("Achievements", () => AchievementsChosen?.Invoke(), $"{save.Achievements.Count}/{Achievements.All.Length}");
-        menu.Add("How to play", () => HowToChosen?.Invoke());
-        menu.Add("Controls", () => ControlsChosen?.Invoke(), "F1");
-        menu.Add("Settings", () => SettingsChosen?.Invoke());
-        menu.Add("Quit", () => QuitChosen?.Invoke());
+        menu.Add(Loc.T("Sandbox"), () => SandboxChosen?.Invoke());
+        menu.Add(Loc.T("Achievements"), () => AchievementsChosen?.Invoke(), $"{save.Achievements.Count}/{Achievements.All.Length}");
+        menu.Add(Loc.T("How to play"), () => HowToChosen?.Invoke());
+        menu.Add(Loc.T("Controls"), () => ControlsChosen?.Invoke(), "F1");
+        menu.Add(Loc.T("Settings"), () => SettingsChosen?.Invoke());
+        menu.Add(Loc.T("Quit"), () => QuitChosen?.Invoke());
 
-        progress.Text = $"{lessonsDone}/{lessonCount} lessons";
-        careerText.Text = $"{Career.RankFor(credits).Title}, {credits} cr    v{Updater.CurrentVersion}";
+        progress.Text = Loc.F("{0}/{1} lessons", lessonsDone, lessonCount);
+        careerText.Text = $"{Loc.T(Career.RankFor(credits).Title)}, {credits} cr    v{Updater.CurrentVersion}";
 
         demoTimer.Start();
         content.Opacity = 0;

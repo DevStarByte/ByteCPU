@@ -1151,10 +1151,10 @@ public sealed class CircuitCanvas : Control
         if (ShowHints)
         {
             string hint = wireHeld
-                ? "Click more pins to connect this wire to them. Let go of Ctrl to finish."
+                ? Loc.T("Click more pins to connect this wire to them. Let go of Ctrl to finish.")
                 : PlacingType is not null
-                ? paletteOver ? $"Release to drop {PlacingType}." : $"Click to place {PlacingType}. Hold Shift to place several. Right-click or Esc cancels."
-                : "Drag pin to pin to wire (hold Ctrl to keep wiring). Drag empty space to select. Right-click removes, right-drag pans. C over a wire or part colors it. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a part to look inside, or a note to edit it.";
+                ? paletteOver ? Loc.F("Release to drop {0}.", PlacingType) : Loc.F("Click to place {0}. Hold Shift to place several. Right-click or Esc cancels.", PlacingType)
+                : Loc.T("Drag pin to pin to wire (hold Ctrl to keep wiring). Drag empty space to select. Right-click removes, right-drag pans. C over a wire or part colors it. Ctrl+Z undo, Ctrl+C / Ctrl+V copy and paste. Double-click a part to look inside, or a note to edit it.");
             var ht = Text(hint, UiFace, 11.5, Tokens.TextMuted);
             ctx.DrawText(ht, new Point(16, bounds.Height - ht.Height - 12));
         }
@@ -1162,8 +1162,8 @@ public sealed class CircuitCanvas : Control
         if (HasCycle)
         {
             var warn = Text(loopsAllowed
-                ? "A loop keeps flipping and never settles. Check how the gates in it are wired."
-                : "A trace loops back into its own chain. Remove it to get a stable signal.", UiFace, 12.5, Tokens.Danger);
+                ? Loc.T("A loop keeps flipping and never settles. Check how the gates in it are wired.")
+                : Loc.T("A trace loops back into its own chain. Remove it to get a stable signal."), UiFace, 12.5, Tokens.Danger);
             var box = new Rect(16, 14, warn.Width + 24, warn.Height + 12);
             ctx.DrawGeometry(Tokens.DangerMuted, new Pen(Tokens.Danger, 1), Tokens.Chamfer(box, 6));
             ctx.DrawText(warn, new Point(28, 20));
@@ -1318,7 +1318,7 @@ public sealed class CircuitCanvas : Control
 
         if (hasWant)
         {
-            var wt = Text($"want {(liveWanted[n.Index] ? 1 : 0)}", MonoMedium, 10, mismatch ? Tokens.Danger : Tokens.TextMuted);
+            var wt = Text(Loc.F("want {0}", liveWanted[n.Index] ? 1 : 0), MonoMedium, 10, mismatch ? Tokens.Danger : Tokens.TextMuted);
             ctx.DrawText(wt, new Point(r.Right - wt.Width, r.Bottom + 4));
         }
     }

@@ -67,7 +67,7 @@ public sealed class GameScreen : UserControl
     /// <summary>The player wants the chip workshop list (from a workshop session).</summary>
     public event Action? WorkshopRequested;
 
-    readonly Button saveChipButton = IconButton("save", "Save chip", "primary");
+    readonly Button saveChipButton = IconButton("save", Loc.T("Save chip"), "primary");
 
     // Clocked levels: timing diagram, clock controls on the board, and the outputs seen on each tick of a run.
     readonly CyberPanel wavePanel = new() { Cut = 10 };
@@ -79,7 +79,7 @@ public sealed class GameScreen : UserControl
     readonly Icon playIcon = new() { Kind = "play", Size = 14 };
     readonly Button playButton = new();
     readonly DispatcherTimer clockTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    readonly Button chipsButton = IconButton("chevron-left", "All chips", "ghost");
+    readonly Button chipsButton = IconButton("chevron-left", Loc.T("All chips"), "ghost");
 
     // Inspector
     readonly TextBlock levelMeta = Meta("");
@@ -99,8 +99,8 @@ public sealed class GameScreen : UserControl
     bool testsStarted;
     /// <summary>A test run on this level has failed since it was opened (for "Measure twice").</summary>
     bool failedRun;
-    readonly Button runButton = IconButton("play", "Run tests", "primary");
-    readonly Button clearButton = IconButton("trash-2", "Clear board", "danger");
+    readonly Button runButton = IconButton("play", Loc.T("Run tests"), "primary");
+    readonly Button clearButton = IconButton("trash-2", Loc.T("Clear board"), "danger");
     /// <summary>Cycles test playback speed; also works mid-run (Skip jumps to the result).</summary>
     readonly Button speedButton = new() { Padding = new Thickness(10, 0), MinWidth = 52 };
     readonly TextBlock speedText = new() { FontFamily = Tokens.Mono, FontSize = 12, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
@@ -108,7 +108,7 @@ public sealed class GameScreen : UserControl
     readonly TextBlock resultTitle = new() { TextWrapping = TextWrapping.Wrap };
     readonly TextBlock resultBody = new() { TextWrapping = TextWrapping.Wrap, LineHeight = 19 };
     readonly TextBlock resultDetail = new() { TextWrapping = TextWrapping.Wrap, LineHeight = 17 };
-    readonly Button nextButton = new() { Content = "Next lesson", HorizontalAlignment = HorizontalAlignment.Left };
+    readonly Button nextButton = new() { Content = Loc.T("Next lesson"), HorizontalAlignment = HorizontalAlignment.Left };
     readonly CyberPanel screenPanel = new() { Cut = 10 };
     readonly TextBlock screenMeta = Meta("");
     readonly ScreenView screen = new();
@@ -163,19 +163,19 @@ public sealed class GameScreen : UserControl
         pauseButton.Classes.Add("icon");
         pauseButton.Classes.Add("ghost");
         pauseButton.Content = new Icon { Kind = "pause", Size = 14, Foreground = Tokens.TextSecondary };
-        ToolTip.SetTip(pauseButton, "Menu (Esc)");
+        ToolTip.SetTip(pauseButton, Loc.T("Menu (Esc)"));
         pauseButton.Click += (_, _) => PauseRequested?.Invoke();
 
         controlsButton.Classes.Add("icon");
         controlsButton.Classes.Add("ghost");
         controlsButton.Content = new Icon { Kind = "command", Size = 14, Foreground = Tokens.TextSecondary };
-        ToolTip.SetTip(controlsButton, "Controls (F1)");
+        ToolTip.SetTip(controlsButton, Loc.T("Controls (F1)"));
         controlsButton.Click += (_, _) => ControlsRequested?.Invoke();
 
         guideButton.Classes.Add("icon");
         guideButton.Classes.Add("ghost");
         guideButton.Content = new Icon { Kind = "info", Size = 14, Foreground = Tokens.TextSecondary };
-        ToolTip.SetTip(guideButton, "Lesson guide: how it works, tips and the quiz");
+        ToolTip.SetTip(guideButton, Loc.T("Lesson guide: how it works, tips and the quiz"));
         guideButton.Click += (_, _) => GuideRequested?.Invoke();
 
         muteButton.Classes.Add("icon");
@@ -262,8 +262,8 @@ public sealed class GameScreen : UserControl
                 canvas.Focus();
             };
         }
-        Setup(undoButton, "undo-2", "Undo (Ctrl+Z)", canvas.Undo);
-        Setup(redoButton, "redo-2", "Redo (Ctrl+Shift+Z)", canvas.Redo);
+        Setup(undoButton, "undo-2", Loc.T("Undo (Ctrl+Z)"), canvas.Undo);
+        Setup(redoButton, "redo-2", Loc.T("Redo (Ctrl+Shift+Z)"), canvas.Redo);
         canvas.HistoryChanged += () =>
         {
             undoButton.IsEnabled = canvas.CanUndo;
@@ -271,12 +271,12 @@ public sealed class GameScreen : UserControl
         };
 
         var addNote = new Button { Width = 30, Height = 30, Padding = new Thickness(0), MinHeight = 0 };
-        Setup(addNote, "pencil", "Add a note to the board", canvas.AddNote);
+        Setup(addNote, "pencil", Loc.T("Add a note to the board"), canvas.AddNote);
         addNote.IsEnabled = true;
         var copyCode = new Button { Width = 30, Height = 30, Padding = new Thickness(0), MinHeight = 0 };
         var pasteCode = new Button { Width = 30, Height = 30, Padding = new Thickness(0), MinHeight = 0 };
-        Setup(copyCode, "share-2", "Copy this board as a code to share", CopyCode);
-        Setup(pasteCode, "download", "Import a board from a code on your clipboard", PasteCode);
+        Setup(copyCode, "share-2", Loc.T("Copy this board as a code to share"), CopyCode);
+        Setup(pasteCode, "download", Loc.T("Import a board from a code on your clipboard"), PasteCode);
         copyCode.IsEnabled = pasteCode.IsEnabled = true;
 
         var history = new StackPanel
@@ -299,7 +299,7 @@ public sealed class GameScreen : UserControl
         if (Workshop.Save(save, current, canvas.Circuit) is { } problem)
         {
             Sound.Play(Sfx.Fail);
-            ShowResult(false, "Can't save yet", problem);
+            ShowResult(false, Loc.T("Can't save yet"), Loc.T(problem));
             return;
         }
         save.Save();
@@ -309,10 +309,10 @@ public sealed class GameScreen : UserControl
         Achievements.Evaluate(save);
         if (saved.Uses.Count > 0) Achievements.Unlock(save, "chipception");
         if (saved.StateBits > 0) Achievements.Unlock(save, "total-recall");
-        ShowResult(true, existed ? $"{current.Title} updated" : $"{current.Title} saved",
+        ShowResult(true, existed ? Loc.F("{0} updated", current.Title) : Loc.F("{0} saved", current.Title),
             existed
-                ? $"Every board and chip that uses it now runs the new version. It costs {cost} cr per part."
-                : $"It's in your parts bar for contracts and the sandbox, at {cost} cr per part.");
+                ? Loc.F("Every board and chip that uses it now runs the new version. It costs {0} cr per part.", cost)
+                : Loc.F("It's in your parts bar for contracts and the sandbox, at {0} cr per part.", cost));
         resultDetail.IsVisible = false;
     }
 
@@ -331,7 +331,7 @@ public sealed class GameScreen : UserControl
             };
             return b;
         }
-        var reset = Small(Follow(new Icon { Kind = "history", Size = 14 }, typeof(ContentPresenter)), "Reset the clock: clear all memory", () =>
+        var reset = Small(Follow(new Icon { Kind = "history", Size = 14 }, typeof(ContentPresenter)), Loc.T("Reset the clock: clear all memory"), () =>
         {
             StopClock();
             canvas.ResetState();
@@ -341,8 +341,8 @@ public sealed class GameScreen : UserControl
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
-            Children = { Follow(new Icon { Kind = "chevron-right", Size = 14 }, typeof(ContentPresenter)), Follow(new TextBlock { Text = "Step", VerticalAlignment = VerticalAlignment.Center }, typeof(ContentPresenter)) },
-        }, "Advance the clock by one tick", () =>
+            Children = { Follow(new Icon { Kind = "chevron-right", Size = 14 }, typeof(ContentPresenter)), Follow(new TextBlock { Text = Loc.T("Step"), VerticalAlignment = VerticalAlignment.Center }, typeof(ContentPresenter)) },
+        }, Loc.T("Advance the clock by one tick"), () =>
         {
             StopClock();
             canvas.Tick();
@@ -353,7 +353,7 @@ public sealed class GameScreen : UserControl
         playButton.MinHeight = 0;
         playButton.Padding = new Thickness(10, 0);
         playButton.Content = Follow(playIcon, typeof(ContentPresenter));
-        ToolTip.SetTip(playButton, "Run the clock (two ticks a second)");
+        ToolTip.SetTip(playButton, Loc.T("Run the clock (two ticks a second)"));
         playButton.Click += (_, _) =>
         {
             if (clockTimer.IsEnabled) StopClock();
@@ -371,12 +371,12 @@ public sealed class GameScreen : UserControl
         };
         canvas.Ticked += () =>
         {
-            tickText.Text = $"tick {canvas.TickCount}";
+            tickText.Text = Loc.F("tick {0}", canvas.TickCount);
             AdvanceCoach();
             if (current.Kind == LevelKind.Workshop && !running) RefreshLive();
         };
         tickText.Margin = new Thickness(8, 0, 4, 0);
-        tickText.Text = "tick 0";
+        tickText.Text = Loc.F("tick {0}", 0);
 
         clockBar.HorizontalAlignment = HorizontalAlignment.Right;
         clockBar.VerticalAlignment = VerticalAlignment.Top;
@@ -401,7 +401,7 @@ public sealed class GameScreen : UserControl
 
     // ---------- note editor ----------
 
-    readonly TextBox noteBox = new() { Width = 280, MaxLength = 200, PlaceholderText = "Type a note, Enter to finish" };
+    readonly TextBox noteBox = new() { Width = 280, MaxLength = 200, PlaceholderText = Loc.T("Type a note, Enter to finish") };
     readonly Border noteEditor = new();
     Note? editingNote;
 
@@ -462,7 +462,7 @@ public sealed class GameScreen : UserControl
         await clipboard.SetTextAsync(code);
         Achievements.Unlock(save, "pass-it-on");
         Sound.Play(Sfx.UiSelect);
-        ShowResult(true, "Code copied", $"Paste it anywhere to share this board. Anyone with the level open can import it with the import button. It's {code.Length} characters long.");
+        ShowResult(true, Loc.T("Code copied"), Loc.F("Paste it anywhere to share this board. Anyone with the level open can import it with the import button. It's {0} characters long.", code.Length));
         resultDetail.IsVisible = false;
     }
 
@@ -475,15 +475,17 @@ public sealed class GameScreen : UserControl
         if (payload is null)
         {
             Sound.Play(Sfx.Fail);
-            ShowResult(false, "Can't import", error!);
+            ShowResult(false, Loc.T("Can't import"), Loc.T(error!));
             return;
         }
         if (payload.Level != current.Id)
         {
-            string where = Library.Levels.FirstOrDefault(l => l.Id == payload.Level)?.Title
-                           ?? (payload.Level.StartsWith("workshop:") ? $"the {payload.Level[9..]} chip in the workshop" : "another level");
+            string? levelTitle = Library.Levels.FirstOrDefault(l => l.Id == payload.Level)?.Title;
+            string where = levelTitle is not null
+                ? Loc.T(levelTitle)
+                : payload.Level.StartsWith("workshop:") ? Loc.F("the {0} chip in the workshop", payload.Level[9..]) : Loc.T("another level");
             Sound.Play(Sfx.Fail);
-            ShowResult(false, "Code is for another level", $"This code is for {where}. Open that first, then import it.");
+            ShowResult(false, Loc.T("Code is for another level"), Loc.F("This code is for {0}. Open that first, then import it.", where));
             return;
         }
 
@@ -498,7 +500,7 @@ public sealed class GameScreen : UserControl
         if (!Library.IsValid(board, current))
         {
             Sound.Play(Sfx.Fail);
-            ShowResult(false, "Can't import", "The code's inputs and outputs don't match this level.");
+            ShowResult(false, Loc.T("Can't import"), Loc.T("The code's inputs and outputs don't match this level."));
             return;
         }
 
@@ -515,14 +517,19 @@ public sealed class GameScreen : UserControl
 
         var notes = new List<string>();
         if (dropped.Count > 0)
-            notes.Add($"{dropped.Count} part{(dropped.Count == 1 ? "" : "s")} you haven't unlocked here ({string.Join(", ", dropped.Select(n => n.Type).Distinct())}) {(dropped.Count == 1 ? "was" : "were")} left out.");
+        {
+            string names = string.Join(", ", dropped.Select(n => n.Type).Distinct());
+            notes.Add(dropped.Count == 1
+                ? Loc.F("1 part you haven't unlocked here ({0}) was left out.", names)
+                : Loc.F("{0} parts you haven't unlocked here ({1}) were left out.", dropped.Count, names));
+        }
         if (skipped.Count > 0)
-            notes.Add($"You already have a different chip called {string.Join(", ", skipped)}, so yours was kept.");
+            notes.Add(Loc.F("You already have a different chip called {0}, so yours was kept.", string.Join(", ", skipped)));
         int added = payload.Chips.Count(c => !skipped.Contains(c.Name));
-        if (added > 0) notes.Add("Custom chips in the code were added to your workshop.");
+        if (added > 0) notes.Add(Loc.T("Custom chips in the code were added to your workshop."));
         Achievements.Unlock(save, "borrowed");
-        ShowResult(dropped.Count == 0, "Board imported",
-            (notes.Count > 0 ? string.Join(" ", notes) + " " : "") + "Undo puts your previous board back.");
+        ShowResult(dropped.Count == 0, Loc.T("Board imported"),
+            (notes.Count > 0 ? string.Join(" ", notes) + " " : "") + Loc.T("Undo puts your previous board back."));
         resultDetail.IsVisible = false;
     }
 
@@ -551,7 +558,7 @@ public sealed class GameScreen : UserControl
         coachCard.IsVisible = coachIndex < coach.Length;
         if (!coachCard.IsVisible) return;
         coachStep.Text = $"{coachIndex + 1}/{coach.Length}";
-        coachText.Text = coach[coachIndex].Text;
+        coachText.Text = Loc.T(coach[coachIndex].Text);
         coachDots.Children.Clear();
         for (int i = 0; i < coach.Length; i++)
             coachDots.Children.Add(new Border { Width = 14, Height = 3, Background = i <= coachIndex ? Tokens.Accent : Tokens.BorderStrong });
@@ -566,7 +573,7 @@ public sealed class GameScreen : UserControl
             3 => ("0.5×", "Slow"),
             _ => ("1×", "Normal"),
         };
-        speedText.Text = label;
+        speedText.Text = Loc.T(label);
         speedText.Foreground = save.Settings.RunSpeed == 0 ? Tokens.TextSecondary : Tokens.Accent;
         // Built once: speedText can only live in one panel, so rebuilding the content would re-parent it and crash.
         speedButton.Content ??= new StackPanel
@@ -575,14 +582,14 @@ public sealed class GameScreen : UserControl
             Spacing = 6,
             Children = { new Icon { Kind = "timer", Size = 13, Foreground = Tokens.TextMuted }, speedText },
         };
-        ToolTip.SetTip(speedButton, $"Test playback: {name}. Click to change, even during a run.");
+        ToolTip.SetTip(speedButton, Loc.F("Test playback: {0}. Click to change, even during a run.", Loc.T(name)));
     }
 
     void UpdateMuteButton()
     {
         muteIcon.Kind = Sound.Muted ? "volume-x" : "volume-2";
         muteIcon.Foreground = Sound.Muted ? Tokens.TextMuted : Tokens.TextSecondary;
-        ToolTip.SetTip(muteButton, Sound.Muted ? "Turn sound on" : "Mute sound");
+        ToolTip.SetTip(muteButton, Sound.Muted ? Loc.T("Turn sound on") : Loc.T("Mute sound"));
     }
 
     // ---------- building blocks ----------
@@ -774,12 +781,12 @@ public sealed class GameScreen : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                Readout("boxes", "Parts", readParts),
-                (costReadout = new StackPanel { Orientation = Orientation.Horizontal, Children = { VSep(), Readout("banknote", "Cost", readCost) } }),
+                Readout("boxes", Loc.T("Parts"), readParts),
+                (costReadout = new StackPanel { Orientation = Orientation.Horizontal, Children = { VSep(), Readout("banknote", Loc.T("Cost"), readCost) } }),
                 VSep(),
-                Readout("activity", "Passing", readPass),
+                Readout("activity", Loc.T("Passing"), readPass),
                 VSep(),
-                Readout("history", "Best", readBest),
+                Readout("history", Loc.T("Best"), readBest),
                 muteButton,
             },
         };
@@ -821,7 +828,7 @@ public sealed class GameScreen : UserControl
                     Children =
                     {
                         new Icon { Kind = "info", Size = 14, Foreground = Tokens.Accent },
-                        new TextBlock { Text = "Coach", FontFamily = Tokens.Display, FontWeight = FontWeight.SemiBold, FontSize = 15, VerticalAlignment = VerticalAlignment.Center },
+                        new TextBlock { Text = Loc.T("Coach"), FontFamily = Tokens.Display, FontWeight = FontWeight.SemiBold, FontSize = 15, VerticalAlignment = VerticalAlignment.Center },
                     },
                 }, coachStep),
                 coachText,
@@ -847,15 +854,15 @@ public sealed class GameScreen : UserControl
 
         screenPanel.Child = new StackPanel
         {
-            Children = { PanelHeader("Frame", screenMeta), WithMargin(screen, new Thickness(16, 12, 16, 16)) },
+            Children = { PanelHeader(Loc.T("Frame"), screenMeta), WithMargin(screen, new Thickness(16, 12, 16, 16)) },
         };
         tablePanel.Child = new StackPanel
         {
-            Children = { PanelHeader("Truth table", tableMeta), WithMargin(table, new Thickness(6, 10, 10, 10)) },
+            Children = { PanelHeader(Loc.T("Truth table"), tableMeta), WithMargin(table, new Thickness(6, 10, 10, 10)) },
         };
         wavePanel.Child = new StackPanel
         {
-            Children = { PanelHeader("Timing", waveMeta), WithMargin(wave, new Thickness(6, 10, 10, 12)) },
+            Children = { PanelHeader(Loc.T("Timing"), waveMeta), WithMargin(wave, new Thickness(6, 10, 10, 12)) },
         };
 
         speedButton.Classes.Add("ghost");
@@ -934,23 +941,23 @@ public sealed class GameScreen : UserControl
         var lessons = Career.Lessons.ToList();
         levelMeta.Text = level.Kind switch
         {
-            LevelKind.Lesson => $"Lesson {lessons.IndexOf(level) + 1} of {lessons.Count}",
-            LevelKind.Contract => $"Contract for {level.Client}",
-            LevelKind.Workshop => "Chip workshop",
-            _ => "Free build",
+            LevelKind.Lesson => Loc.F("Lesson {0} of {1}", lessons.IndexOf(level) + 1, lessons.Count),
+            LevelKind.Contract => Loc.F("Contract for {0}", level.Client),
+            LevelKind.Workshop => Loc.T("Chip workshop"),
+            _ => Loc.T("Free build"),
         };
-        title.Text = level.Title;
+        title.Text = Loc.T(level.Title);
         fromText.IsVisible = level.Contact is not null;
-        fromText.Text = $"From {level.Contact}";
-        desc.Text = level.Description;
+        fromText.Text = Loc.F("From {0}", Loc.T(level.Contact ?? ""));
+        desc.Text = Loc.T(level.Description);
         chips.Children.Clear();
         if (level.Kind == LevelKind.Contract)
         {
-            chips.Children.Add(Chip($"Pays {level.Payout} cr"));
-            chips.Children.Add(Chip($"Parts budget {level.Budget} cr"));
-            if (save.Earnings.TryGetValue(level.Id, out var earned)) chips.Children.Add(Chip($"Best profit {earned} cr"));
+            chips.Children.Add(Chip(Loc.F("Pays {0} cr", level.Payout)));
+            chips.Children.Add(Chip(Loc.F("Parts budget {0} cr", level.Budget)));
+            if (save.Earnings.TryGetValue(level.Id, out var earned)) chips.Children.Add(Chip(Loc.F("Best profit {0} cr", earned)));
         }
-        if (level.Unlocks is not null) chips.Children.Add(Chip($"Unlocks {level.Unlocks}"));
+        if (level.Unlocks is not null) chips.Children.Add(Chip(Loc.F("Unlocks {0}", level.Unlocks)));
         chips.IsVisible = chips.Children.Count > 0;
 
         // Widen the inspector so wide truth tables (long pin names) fit.
@@ -963,8 +970,8 @@ public sealed class GameScreen : UserControl
         userToggles = 0;
         testsStarted = false;
         AdvanceCoach(silent: true);
-        crumbSection.Text = level.Section;
-        crumbLevel.Text = level.Title;
+        crumbSection.Text = Loc.T(level.Section);
+        crumbLevel.Text = Loc.T(level.Title);
         resultPanel.IsVisible = false;
         StopClock();
         runButton.IsVisible = level.HasTests;
@@ -1020,7 +1027,7 @@ public sealed class GameScreen : UserControl
             sections.Children.Add(new StackPanel
             {
                 Margin = new Thickness(0, 4, 0, 14),
-                Children = { SectionHeader(groupTitle, new Thickness(20, 0, 14, 4)), list },
+                Children = { SectionHeader(Loc.T(groupTitle), new Thickness(20, 0, 14, 4)), list },
             });
 
             var items = new List<ListBoxItem>();
@@ -1047,7 +1054,7 @@ public sealed class GameScreen : UserControl
                 marker.Classes.Add("marker");
                 var name = new TextBlock
                 {
-                    Text = level.Title,
+                    Text = Loc.T(level.Title),
                     VerticalAlignment = VerticalAlignment.Center,
                     FontFamily = Tokens.Display,
                     FontSize = 15.5,
@@ -1066,7 +1073,7 @@ public sealed class GameScreen : UserControl
                 var item = new ListBoxItem { Content = row, Tag = level, IsEnabled = unlocked };
                 if (!unlocked)
                 {
-                    ToolTip.SetTip(item, Career.LockReason(level, save));
+                    ToolTip.SetTip(item, Loc.T(Career.LockReason(level, save)));
                     ToolTip.SetShowOnDisabled(item, true);
                 }
                 if (level == current) selected = item;
@@ -1080,15 +1087,15 @@ public sealed class GameScreen : UserControl
         int credits = Career.Credits(save);
         var rank = Career.RankFor(credits);
         var next = Career.NextRank(credits);
-        rankTitle.Text = rank.Title;
+        rankTitle.Text = Loc.T(rank.Title);
         creditsText.Text = $"{credits} cr";
-        solvedMeta.Text = $"{rank.Title}, {credits} cr";
+        solvedMeta.Text = $"{Loc.T(rank.Title)}, {credits} cr";
         campaignBar.Value = next is null ? 1 : (double)(credits - rank.Credits) / (next.Credits - rank.Credits);
-        nextRankText.Text = next is null ? "Top rank reached" : $"{next.Title} at {next.Credits} cr";
+        nextRankText.Text = next is null ? Loc.T("Top rank reached") : Loc.F("{0} at {1} cr", Loc.T(next.Title), next.Credits);
         if (!Career.TutorialDone(save.Completed))
         {
             int done = Career.Lessons.Count(l => save.Completed.Contains(l.Id));
-            nextRankText.Text = $"Tutorial {done}/{Career.Lessons.Count()} lessons";
+            nextRankText.Text = Loc.F("Tutorial {0}/{1} lessons", done, Career.Lessons.Count());
             campaignBar.Value = (double)done / Career.Lessons.Count();
         }
     }
@@ -1169,7 +1176,7 @@ public sealed class GameScreen : UserControl
         var panel = new StackPanel { Spacing = 6, MaxWidth = 300 };
         panel.Children.Add(new TextBlock { Text = spec.Name, FontFamily = Tokens.Mono, FontWeight = FontWeight.Bold, Foreground = Tokens.Accent });
         if (spec.Summary.Length > 0)
-            panel.Children.Add(new TextBlock { Text = spec.Summary, TextWrapping = TextWrapping.Wrap, Foreground = Tokens.TextPrimary });
+            panel.Children.Add(new TextBlock { Text = Loc.T(spec.Summary), TextWrapping = TextWrapping.Wrap, Foreground = Tokens.TextPrimary });
 
         // Truth table for logic without memory, while it stays small (up to 8 rows).
         int n = spec.Inputs.Length;
@@ -1210,7 +1217,9 @@ public sealed class GameScreen : UserControl
 
         var pins = new TextBlock
         {
-            Text = $"{string.Join(", ", spec.Inputs)} in, {string.Join(", ", spec.Outputs)} out" + (showCost ? $". Costs {spec.Cost} cr per part." : ""),
+            Text = showCost
+                ? Loc.F("{0} in, {1} out. Costs {2} cr per part.", string.Join(", ", spec.Inputs), string.Join(", ", spec.Outputs), spec.Cost)
+                : Loc.F("{0} in, {1} out", string.Join(", ", spec.Inputs), string.Join(", ", spec.Outputs)),
             TextWrapping = TextWrapping.Wrap, Foreground = Tokens.TextMuted,
         };
         panel.Children.Add(pins);
@@ -1256,12 +1265,12 @@ public sealed class GameScreen : UserControl
             readCost.Text = $"{Career.Cost(canvas.Circuit)} cr";
             readCost.Foreground = Tokens.TextSecondary;
         }
-        readBest.Text = save.Best.TryGetValue(current.Id, out var best) ? best.ToString() : "none";
+        readBest.Text = save.Best.TryGetValue(current.Id, out var best) ? best.ToString() : Loc.T("none");
 
         clockBar.IsVisible = current.IsSequential || canvas.HasMemory;
         if (!current.HasTests)
         {
-            readPass.Text = "no tests";
+            readPass.Text = Loc.T("no tests");
             canvas.ShowWanted = false;
             if (current.Kind == LevelKind.Workshop)
             {
@@ -1272,7 +1281,7 @@ public sealed class GameScreen : UserControl
                 var rows = Enumerable.Range(0, 1 << n).Select(r => Evaluator.Row(r, n)).ToArray();
                 var outs = rows.Select(r => ev.Run(r)).ToArray();
                 table.Set(current.Inputs, current.Outputs, rows, null, outs);
-                tableMeta.Text = ev.HasCycle ? "loop!" : canvas.HasMemory ? $"memory at tick {canvas.TickCount}" : $"{rows.Length} rows";
+                tableMeta.Text = ev.HasCycle ? Loc.T("loop!") : canvas.HasMemory ? Loc.F("memory at tick {0}", canvas.TickCount) : Loc.F("{0} rows", rows.Length);
                 UpdateLiveMarkers();
             }
             return;
@@ -1291,8 +1300,8 @@ public sealed class GameScreen : UserControl
     {
         var seq = current.Sequence!;
         int passed = seqGot is null ? 0 : Enumerable.Range(0, revealed).Count(t => seq.Expected[t].AsSpan().SequenceEqual(seqGot[t]));
-        readPass.Text = revealed == 0 ? "not run" : $"{passed}/{revealed}";
-        waveMeta.Text = revealed == 0 ? $"{seq.Ticks} ticks, not run yet" : $"{passed}/{revealed} ticks";
+        readPass.Text = revealed == 0 ? Loc.T("not run") : $"{passed}/{revealed}";
+        waveMeta.Text = revealed == 0 ? Loc.F("{0} ticks, not run yet", seq.Ticks) : Loc.F("{0}/{1} ticks", passed, revealed);
         wave.Set(current.Inputs, current.Outputs, seq.Inputs, seq.Expected, seqGot);
         wave.Revealed = revealed;
         canvas.ShowWanted = false;
@@ -1303,7 +1312,7 @@ public sealed class GameScreen : UserControl
     {
         int total = run.Inputs.Length;
         int passed = Enumerable.Range(0, revealed).Count(run.Pass);
-        readPass.Text = revealed == 0 ? "not run" : run.Cycle && revealed == total ? "loop" : $"{passed}/{revealed}";
+        readPass.Text = revealed == 0 ? Loc.T("not run") : run.Cycle && revealed == total ? Loc.T("loop") : $"{passed}/{revealed}";
         canvas.ShowWanted = revealed > 0;
 
         if (current.Screen)
@@ -1311,14 +1320,16 @@ public sealed class GameScreen : UserControl
             screen.Target = run.Expected;
             screen.Got = run.Got;
             screen.Reveal = revealed;
-            string frames = current.Frames > 1 ? $", {current.Frames} frames" : "";
-            screenMeta.Text = revealed == 0 ? $"run tests to render{frames}" : $"{passed}/{revealed} pixels{frames}";
+            bool anim = current.Frames > 1;
+            screenMeta.Text = revealed == 0
+                ? anim ? Loc.F("run tests to render, {0} frames", current.Frames) : Loc.T("run tests to render")
+                : anim ? Loc.F("{0}/{1} pixels, {2} frames", passed, revealed, current.Frames) : Loc.F("{0}/{1} pixels", passed, revealed);
         }
         else
         {
             table.Set(current.Inputs, current.Outputs, run.Inputs, run.Expected, run.Got);
             table.Revealed = revealed;
-            tableMeta.Text = revealed == 0 ? "not run yet" : $"{passed}/{revealed} cases";
+            tableMeta.Text = revealed == 0 ? Loc.T("not run yet") : Loc.F("{0}/{1} cases", passed, revealed);
         }
         UpdateLiveMarkers();
     }
@@ -1392,11 +1403,11 @@ public sealed class GameScreen : UserControl
         canvas.PlacingType = null;
         nextButton.IsVisible = false;
         if (current.Screen)
-            ShowResult(true, current.Frames > 1 ? "Rendering animation" : "Rendering frame",
+            ShowResult(true, current.Frames > 1 ? Loc.T("Rendering animation") : Loc.T("Rendering frame"),
                 current.Frames > 1
-                    ? $"Running your shader for every pixel of all {current.Frames} frames, {total} runs in all."
-                    : "Running your shader once for each of the 64 pixels.");
-        else ShowResult(true, "Running tests", $"Feeding all {total} input combinations through your circuit.");
+                    ? Loc.F("Running your shader for every pixel of all {0} frames, {1} runs in all.", current.Frames, total)
+                    : Loc.T("Running your shader once for each of the 64 pixels."));
+        else ShowResult(true, Loc.T("Running tests"), Loc.F("Feeding all {0} input combinations through your circuit.", total));
 
         // Big tests (animated shaders) reveal several cases per step so a run stays a couple of seconds long.
         int batch = Math.Max(1, (int)Math.Ceiling(total / 80.0));
@@ -1420,16 +1431,16 @@ public sealed class GameScreen : UserControl
         screen.Playing = true;
         SetRunning(false);
 
-        Deliver(run.AllPass, run.Cycle, $"All {total} cases pass", () => canvas.SetInputs(before), () =>
+        Deliver(run.AllPass, run.Cycle, Loc.F("All {0} cases pass", total), () => canvas.SetInputs(before), () =>
         {
             // Leave the board on the first failing case so the player can trace it.
             int r = Enumerable.Range(0, total).First(x => !run.Pass(x));
             canvas.SetInputs(run.Inputs[r]);
-            ShowResult(false, $"{run.Passing} of {total} cases pass",
+            ShowResult(false, Loc.F("{0} of {1} cases pass", run.Passing, total),
                 current.Screen
-                    ? "Mismatched pixels are outlined in red. The board now shows the first one:"
-                    : "The board now shows the first failing case:",
-                $"{Fmt(current.Inputs, run.Inputs[r])}\nwanted  {Fmt(current.Outputs, run.Expected[r])}\nyours   {Fmt(current.Outputs, run.Got[r])}");
+                    ? Loc.T("Mismatched pixels are outlined in red. The board now shows the first one:")
+                    : Loc.T("The board now shows the first failing case:"),
+                Loc.F("{0}\nwanted  {1}\nyours   {2}", Fmt(current.Inputs, run.Inputs[r]), Fmt(current.Outputs, run.Expected[r]), Fmt(current.Outputs, run.Got[r])));
         });
         ApplyReveal(run);
     }
@@ -1460,7 +1471,7 @@ public sealed class GameScreen : UserControl
         AdvanceCoach();
         canvas.PlacingType = null;
         nextButton.IsVisible = false;
-        ShowResult(true, "Running the clock", $"Stepping your circuit through {total} ticks, starting with all memory at zero.");
+        ShowResult(true, Loc.T("Running the clock"), Loc.F("Stepping your circuit through {0} ticks, starting with all memory at zero.", total));
 
         canvas.ResetState();
         seqGot = new bool[total][];
@@ -1491,13 +1502,13 @@ public sealed class GameScreen : UserControl
             canvas.ResetState();
             canvas.SetInputs(before);
         }
-        Deliver(passed == total && !cycle, cycle, $"All {total} ticks match", Restore, () =>
+        Deliver(passed == total && !cycle, cycle, Loc.F("All {0} ticks match", total), Restore, () =>
         {
             int t = Enumerable.Range(0, total).First(x => !seq.Expected[x].AsSpan().SequenceEqual(seqGot[x]));
             Restore();
-            ShowResult(false, $"{passed} of {total} ticks match",
-                "Wrong ticks are marked red in the timing diagram. The first one:",
-                $"tick {t}: {Fmt(current.Inputs, seq.Inputs[t])}\nwanted  {Fmt(current.Outputs, seq.Expected[t])}\nyours   {Fmt(current.Outputs, seqGot[t])}");
+            ShowResult(false, Loc.F("{0} of {1} ticks match", passed, total),
+                Loc.T("Wrong ticks are marked red in the timing diagram. The first one:"),
+                Loc.F("tick {0}: {1}\nwanted  {2}\nyours   {3}", t, Fmt(current.Inputs, seq.Inputs[t]), Fmt(current.Outputs, seq.Expected[t]), Fmt(current.Outputs, seqGot[t])));
         });
         ApplySequenceReveal();
     }
@@ -1515,8 +1526,8 @@ public sealed class GameScreen : UserControl
         if (allPass && overBudget)
         {
             restore();
-            ShowResult(false, "Over budget",
-                $"Every case passes, but the parts cost {cost} cr and {current.Client} only budgeted {current.Budget} cr. Use fewer or cheaper parts, then run the tests again.");
+            ShowResult(false, Loc.T("Over budget"),
+                Loc.F("Every case passes, but the parts cost {0} cr and {1} only budgeted {2} cr. Use fewer or cheaper parts, then run the tests again.", cost, current.Client, current.Budget));
         }
         else if (allPass)
         {
@@ -1537,10 +1548,10 @@ public sealed class GameScreen : UserControl
             save.Save();
 
             string body = current.Unlocks is { } u
-                ? $"{u} is now in your parts. Built with {used} parts."
+                ? Loc.F("{0} is now in your parts. Built with {1} parts.", u, used)
                 : current.Id == "final"
-                    ? $"A full RGB frame, rendered by a GPU you built from a single NAND gate. Built with {used} parts."
-                    : $"Built with {used} parts.";
+                    ? Loc.F("A full RGB frame, rendered by a GPU you built from a single NAND gate. Built with {0} parts.", used)
+                    : Loc.F("Built with {0} parts.", used);
             ShowResult(true, passHeading, body);
             nextButton.IsVisible = NextLesson() is not null;
             restore();
@@ -1562,8 +1573,8 @@ public sealed class GameScreen : UserControl
         else if (cycle)
         {
             restore();
-            ShowResult(false, "Signal loop",
-                "A trace feeds back into its own chain without passing through a memory part, so the output never settles. Remove that trace, or put a REG in the loop.");
+            ShowResult(false, Loc.T("Signal loop"),
+                Loc.T("A trace feeds back into its own chain without passing through a memory part, so the output never settles. Remove that trace, or put a REG in the loop."));
         }
         else showFailure();
         if (!allPass || overBudget) failedRun = true;

@@ -19,6 +19,8 @@ public sealed class GameSettings
     public bool Fullscreen { get; set; }
     /// <summary>Look for new versions in the background and download them.</summary>
     public bool AutoUpdate { get; set; } = true;
+    /// <summary>"en" or "de"; null until first launch picks one from the system language.</summary>
+    public string? Language { get; set; }
 }
 
 public sealed class SaveGame

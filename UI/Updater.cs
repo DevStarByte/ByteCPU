@@ -1,6 +1,7 @@
 using System.Reflection;
 using Velopack;
 using Velopack.Sources;
+using ByteGPU.Sim;
 
 namespace ByteGPU.UI;
 
@@ -57,34 +58,34 @@ public static class Updater
         if (checking || pending is not null) return;
         if (ManagedByPackageManager)
         {
-            Set("Installed with pacman: updates come with sudo pacman -Syu.");
+            Set(Loc.T("Installed with pacman: updates come with sudo pacman -Syu."));
             return;
         }
         var m = Manager();
         if (m is null || !m.IsInstalled)
         {
-            Set("Updates work in copies installed with the ByteGPU installer.");
+            Set(Loc.T("Updates work in copies installed with the ByteGPU installer."));
             return;
         }
 
         checking = true;
         try
         {
-            Set("Checking for updates…");
+            Set(Loc.T("Checking for updates…"));
             var info = await m.CheckForUpdatesAsync();
             if (info is null)
             {
-                Set("You have the latest version.");
+                Set(Loc.T("You have the latest version."));
                 return;
             }
-            Set($"Downloading version {info.TargetFullRelease.Version}…");
+            Set(Loc.F("Downloading version {0}…", info.TargetFullRelease.Version));
             await m.DownloadUpdatesAsync(info);
             pending = info;
-            Set($"Version {info.TargetFullRelease.Version} is ready. Restart to update.");
+            Set(Loc.F("Version {0} is ready. Restart to update.", info.TargetFullRelease.Version));
         }
         catch (Exception e)
         {
-            Set($"Couldn't check for updates ({e.GetType().Name}). Try again later.");
+            Set(Loc.F("Couldn't check for updates ({0}). Try again later.", e.GetType().Name));
         }
         finally
         {

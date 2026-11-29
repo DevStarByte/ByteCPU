@@ -201,10 +201,10 @@ public static class Workshop
     {
         var compiled = Compile(board, level);
         if (compiled.StateBits > MaxStateBits)
-            return $"This chip holds {compiled.StateBits} bits of memory. A chip can hold at most {MaxStateBits} (for example 6 REGs or 3 COUNT2s).";
+            return Loc.F("This chip holds {0} bits of memory. A chip can hold at most {1} (for example 6 REGs or 3 COUNT2s).", compiled.StateBits, MaxStateBits);
         if (level.Inputs.Length + compiled.StateBits > MaxTableBits)
-            return $"Too many inputs for this much memory: inputs plus memory bits can be at most {MaxTableBits}.";
-        if (compiled.Cycle) return "A trace loops back into its own chain without passing through memory. Remove it before saving.";
+            return Loc.F("Too many inputs for this much memory: inputs plus memory bits can be at most {0}.", MaxTableBits);
+        if (compiled.Cycle) return Loc.T("A trace loops back into its own chain without passing through memory. Remove it before saving.");
 
         var chip = save.CustomChips.FirstOrDefault(c => c.Name == level.Title);
         if (chip is null)
@@ -280,16 +280,16 @@ public static class Workshop
     /// <summary>Checks a new chip's name and pins. Returns a message for the player, or null when it's fine.</summary>
     public static string? Validate(SaveGame save, string name, string[] inputs, string[] outputs)
     {
-        if (name.Length == 0) return "Give the chip a name.";
-        if (name.Length > MaxNameLength) return $"Keep the name to {MaxNameLength} characters.";
-        if (!name.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is ' ' or '-' or '_')) return "Use letters, digits, spaces, - or _ in the name.";
-        if (name is "IN" or "OUT" || Library.Chips.ContainsKey(name)) return $"There's already a part called {name}.";
-        if (inputs.Length is 0 or > MaxPins) return $"A chip needs 1 to {MaxPins} inputs.";
-        if (outputs.Length is 0 or > MaxPins) return $"A chip needs 1 to {MaxPins} outputs.";
+        if (name.Length == 0) return Loc.T("Give the chip a name.");
+        if (name.Length > MaxNameLength) return Loc.F("Keep the name to {0} characters.", MaxNameLength);
+        if (!name.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is ' ' or '-' or '_')) return Loc.T("Use letters, digits, spaces, - or _ in the name.");
+        if (name is "IN" or "OUT" || Library.Chips.ContainsKey(name)) return Loc.F("There's already a part called {0}.", name);
+        if (inputs.Length is 0 or > MaxPins) return Loc.F("A chip needs 1 to {0} inputs.", MaxPins);
+        if (outputs.Length is 0 or > MaxPins) return Loc.F("A chip needs 1 to {0} outputs.", MaxPins);
         var all = inputs.Concat(outputs).ToList();
-        if (all.Any(p => p.Length is 0 or > MaxPinLength)) return $"Pin names need 1 to {MaxPinLength} characters.";
-        if (all.Any(p => !p.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))) return "Use letters, digits or _ in pin names.";
-        if (all.Distinct().Count() != all.Count) return "Every pin needs its own name.";
+        if (all.Any(p => p.Length is 0 or > MaxPinLength)) return Loc.F("Pin names need 1 to {0} characters.", MaxPinLength);
+        if (all.Any(p => !p.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))) return Loc.T("Use letters, digits or _ in pin names.");
+        if (all.Distinct().Count() != all.Count) return Loc.T("Every pin needs its own name.");
         return null;
     }
 

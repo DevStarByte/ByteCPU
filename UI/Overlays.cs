@@ -52,22 +52,22 @@ public static class Overlays
     public static Overlay Pause(Level level, Action resume, Action restart, Action howTo, Action controls, Action settings, Action mainMenu, Action quit)
     {
         var menu = new MenuList(compact: true);
-        menu.Add("Resume", resume, "Esc");
-        menu.Add("Restart level", restart);
-        menu.Add("How to play", howTo);
-        menu.Add("Controls", controls, "F1");
-        menu.Add("Settings", settings);
-        menu.Add("Main menu", mainMenu);
-        menu.Add("Quit game", quit);
+        menu.Add(Loc.T("Resume"), resume, "Esc");
+        menu.Add(Loc.T("Restart level"), restart);
+        menu.Add(Loc.T("How to play"), howTo);
+        menu.Add(Loc.T("Controls"), controls, "F1");
+        menu.Add(Loc.T("Settings"), settings);
+        menu.Add(Loc.T("Main menu"), mainMenu);
+        menu.Add(Loc.T("Quit game"), quit);
         var card = Card(380,
-            new StackPanel { Spacing = 2, Children = { GameScreen.Meta(level.IsSandbox ? "Free build" : level.Title), Title("Paused") } },
+            new StackPanel { Spacing = 2, Children = { GameScreen.Meta(level.IsSandbox ? Loc.T("Free build") : Loc.T(level.Title)), Title(Loc.T("Paused")) } },
             menu);
         return new Overlay(card, menu.FocusFirst);
     }
 
     // ---------- settings ----------
 
-    public static Overlay Settings(GameSettings s, Action changed, Action done)
+    public static Overlay Settings(GameSettings s, Action changed, Action<string> languageChanged, Action done)
     {
         Control Row(string label, string? hint, Control control)
         {
@@ -118,7 +118,7 @@ public static class Overlays
 
         var speed = new ListBox
         {
-            ItemsSource = new[] { "Slow", "Normal", "Fast", "Instant" },
+            ItemsSource = new[] { Loc.T("Slow"), Loc.T("Normal"), Loc.T("Fast"), Loc.T("Instant") },
             SelectedIndex = Math.Max(0, Array.IndexOf(GameSettings.RunSpeedOrder, s.RunSpeed)),
         };
         speed.Classes.Add("segmented");
@@ -130,13 +130,28 @@ public static class Overlays
             changed();
         };
 
+        var language = new ListBox
+        {
+            ItemsSource = Loc.Languages.Select(l => l.Name).ToArray(),
+            SelectedIndex = Math.Max(0, Array.FindIndex(Loc.Languages, l => l.Code == Loc.Language)),
+        };
+        language.Classes.Add("segmented");
+        language.SelectionChanged += (_, _) =>
+        {
+            if (language.SelectedIndex < 0) return;
+            Sound.Play(Sfx.UiMove);
+            // Posted so the list finishes its own selection change before the screens are rebuilt.
+            var code = Loc.Languages[language.SelectedIndex].Code;
+            Dispatcher.UIThread.Post(() => languageChanged(code));
+        };
+
         var fullscreen = Toggle(s.Fullscreen, v => s.Fullscreen = v);
         var autoUpdate = Toggle(s.AutoUpdate, v => s.AutoUpdate = v);
 
-        var updateStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = Updater.Status.Length > 0 ? Updater.Status : $"You're on version {Updater.CurrentVersion}." };
+        var updateStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = Updater.Status.Length > 0 ? Updater.Status : Loc.F("You're on version {0}.", Updater.CurrentVersion) };
         updateStatus.Classes.Add("muted");
         updateStatus.Classes.Add("small");
-        var checkNow = new Button { Content = "Check now" };
+        var checkNow = new Button { Content = Loc.T("Check now") };
         checkNow.Click += async (_, _) =>
         {
             checkNow.IsEnabled = false;
@@ -147,20 +162,21 @@ public static class Overlays
         Updater.Changed += OnUpdate;
         updateStatus.DetachedFromVisualTree += (_, _) => Updater.Changed -= OnUpdate;
 
-        var doneButton = new Button { Content = "Done", HorizontalAlignment = HorizontalAlignment.Right };
+        var doneButton = new Button { Content = Loc.T("Done"), HorizontalAlignment = HorizontalAlignment.Right };
         doneButton.Classes.Add("primary");
         doneButton.Click += (_, _) => done();
 
         var card = Card(480,
-            Title("Settings"),
-            Row("Sound effects", null, sound),
-            Row("Volume", null, volumeRow),
-            Row("Signal animation", "Dots flowing along live wires", flow),
-            Row("Straight wires", "Pin to pin in a straight line instead of routed traces", straight),
-            Row("Test playback", "How fast a test run steps through cases", speed),
-            Row("Fullscreen", "F11 also toggles it", fullscreen),
-            Row("Updates", "Download new versions in the background", autoUpdate),
-            Row($"Version {Updater.CurrentVersion}", null, checkNow),
+            Title(Loc.T("Settings")),
+            Row(Loc.T("Language"), Loc.T("Text in menus, lessons and contracts"), language),
+            Row(Loc.T("Sound effects"), null, sound),
+            Row(Loc.T("Volume"), null, volumeRow),
+            Row(Loc.T("Signal animation"), Loc.T("Dots flowing along live wires"), flow),
+            Row(Loc.T("Straight wires"), Loc.T("Pin to pin in a straight line instead of routed traces"), straight),
+            Row(Loc.T("Test playback"), Loc.T("How fast a test run steps through cases"), speed),
+            Row(Loc.T("Fullscreen"), Loc.T("F11 also toggles it"), fullscreen),
+            Row(Loc.T("Updates"), Loc.T("Download new versions in the background"), autoUpdate),
+            Row(Loc.F("Version {0}", Updater.CurrentVersion), null, checkNow),
             updateStatus,
             doneButton);
         return new Overlay(card, () => sound.Focus());
@@ -200,9 +216,9 @@ public static class Overlays
         {
             var (keys, action) = ControlList[i];
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var kbd = new Border { Child = new TextBlock { Text = keys } };
+            var kbd = new Border { Child = new TextBlock { Text = Loc.T(keys) } };
             kbd.Classes.Add("kbd");
-            var t = new TextBlock { Text = action, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 0) };
+            var t = new TextBlock { Text = Loc.T(action), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 0) };
             t.Classes.Add("subtitle");
             Grid.SetRow(kbd, i);
             Grid.SetRow(t, i);
@@ -215,11 +231,11 @@ public static class Overlays
 
     public static Overlay Controls(Action close)
     {
-        var done = new Button { Content = "Got it", HorizontalAlignment = HorizontalAlignment.Right };
+        var done = new Button { Content = Loc.T("Got it"), HorizontalAlignment = HorizontalAlignment.Right };
         done.Classes.Add("primary");
         done.Click += (_, _) => close();
 
-        var content = new StackPanel { Spacing = 16, Children = { Title("Controls"), KeyList(), done } };
+        var content = new StackPanel { Spacing = 16, Children = { Title(Loc.T("Controls")), KeyList(), done } };
         var scroll = new ScrollViewer { Content = new Border { Padding = new Thickness(28, 24, 28, 26), Child = content } };
         var card = new CyberPanel
         {
@@ -241,17 +257,17 @@ public static class Overlays
     {
         Control Section(string icon, string heading, string text)
         {
-            var h = new TextBlock { Text = heading };
+            var h = new TextBlock { Text = Loc.T(heading) };
             h.Classes.Add("heading");
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
             g.Children.Add(new Icon { Kind = icon, Size = 16, Foreground = Tokens.Accent, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 14, 0) });
-            var col = new StackPanel { Spacing = 3, Children = { h, Body(text) } };
+            var col = new StackPanel { Spacing = 3, Children = { h, Body(Loc.T(text)) } };
             Grid.SetColumn(col, 1);
             g.Children.Add(col);
             return g;
         }
 
-        var close1 = new Button { Content = "Got it", HorizontalAlignment = HorizontalAlignment.Right };
+        var close1 = new Button { Content = Loc.T("Got it"), HorizontalAlignment = HorizontalAlignment.Right };
         close1.Classes.Add("primary");
         close1.Click += (_, _) => close();
 
@@ -260,7 +276,7 @@ public static class Overlays
             Spacing = 16,
             Children =
             {
-                Title("How to play"),
+                Title(Loc.T("How to play")),
                 Section("target", "The goal", "Each level asks for a circuit. Wire parts between the inputs on the left and the outputs on the right so every input combination gives the wanted output."),
                 Section("boxes", "Building", "Pick a part from the bar above the board and click to drop it. Drag from one pin to another to wire them. An input pin takes one wire; an output can feed as many as you like."),
                 Section("play", "Testing", "Run tests plays every input combination through your circuit. Results only show once the run has finished."),
@@ -302,13 +318,13 @@ public static class Overlays
     {
         TextBox Field(string watermark, string text = "")
         {
-            var t = new TextBox { PlaceholderText = watermark, Text = text };
+            var t = new TextBox { PlaceholderText = Loc.T(watermark), Text = text };
             t.Classes.Add("mono");
             return t;
         }
         Control Labeled(string label, string? hint, Control field)
         {
-            var l = new TextBlock { Text = label };
+            var l = new TextBlock { Text = Loc.T(label) };
             l.Classes.Add("label");
             var stack = new StackPanel { Spacing = 0, Children = { l, field } };
             if (hint is not null)
@@ -335,7 +351,7 @@ public static class Overlays
             var outs = Workshop.ParsePins(outputs.Text ?? "");
             if (Workshop.Validate(save, n, ins, outs) is { } problem)
             {
-                error.Text = problem;
+                error.Text = Loc.T(problem);
                 error.IsVisible = true;
                 Sound.Play(Sfx.CaseFail);
                 return;
@@ -353,18 +369,18 @@ public static class Overlays
                 }
             };
 
-        var createButton = new Button { Content = "Create chip" };
+        var createButton = new Button { Content = Loc.T("Create chip") };
         createButton.Classes.Add("primary");
         createButton.Click += (_, _) => Submit();
-        var cancelButton = new Button { Content = "Cancel" };
+        var cancelButton = new Button { Content = Loc.T("Cancel") };
         cancelButton.Classes.Add("ghost");
         cancelButton.Click += (_, _) => cancel();
 
         var card = Card(480,
-            Title("New chip"),
-            Body("Name your part and list its pins. You'll build what's inside on the next screen."),
-            Labeled("Name", $"Up to {Workshop.MaxNameLength} characters. It's shown on the part.", name),
-            Labeled("Inputs", $"Pin names separated by commas, up to {Workshop.MaxPins}.", inputs),
+            Title(Loc.T("New chip")),
+            Body(Loc.T("Name your part and list its pins. You'll build what's inside on the next screen.")),
+            Labeled("Name", Loc.F("Up to {0} characters. It's shown on the part.", Workshop.MaxNameLength), name),
+            Labeled("Inputs", Loc.F("Pin names separated by commas, up to {0}.", Workshop.MaxPins), inputs),
             Labeled("Outputs", null, outputs),
             error,
             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancelButton, createButton } });
@@ -388,7 +404,7 @@ public static class Overlays
             Children =
             {
                 Title(chip.Name),
-                GameScreen.Meta($"{chip.Cost} cr per part"),
+                GameScreen.Meta(Loc.F("{0} cr per part", chip.Cost)),
             },
         };
         Grid.SetColumn(info, 1);
@@ -399,22 +415,22 @@ public static class Overlays
             Spacing = 4,
             Children =
             {
-                Body($"Inputs: {string.Join(", ", chip.Inputs)}"),
-                Body($"Outputs: {string.Join(", ", chip.Outputs)}"),
+                Body(Loc.F("Inputs: {0}", string.Join(", ", chip.Inputs))),
+                Body(Loc.F("Outputs: {0}", string.Join(", ", chip.Outputs))),
             },
         };
-        if (chip.Uses.Count > 0) pins.Children.Add(Body($"Built from: {string.Join(", ", chip.Uses)}"));
-        if (usedBy.Count > 0) pins.Children.Add(Body($"Used inside: {string.Join(", ", usedBy)}"));
+        if (chip.Uses.Count > 0) pins.Children.Add(Body(Loc.F("Built from: {0}", string.Join(", ", chip.Uses))));
+        if (usedBy.Count > 0) pins.Children.Add(Body(Loc.F("Used inside: {0}", string.Join(", ", usedBy))));
 
         var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 2, -18, 0) };
-        menu.Add("Edit chip", edit, "Enter");
-        var del = menu.Add("Delete chip", delete, enabled: usedBy.Count == 0);
+        menu.Add(Loc.T("Edit chip"), edit, "Enter");
+        var del = menu.Add(Loc.T("Delete chip"), delete, enabled: usedBy.Count == 0);
         if (usedBy.Count > 0)
         {
-            ToolTip.SetTip(del, $"{string.Join(", ", usedBy)} uses this chip. Delete that first.");
+            ToolTip.SetTip(del, Loc.F("{0} uses this chip. Delete that first.", string.Join(", ", usedBy)));
             ToolTip.SetShowOnDisabled(del, true);
         }
-        menu.Add("Back", back, "Esc");
+        menu.Add(Loc.T("Back"), back, "Esc");
 
         var card = Card(460, header, pins, menu);
         return new Overlay(card, menu.FocusFirst);
@@ -438,16 +454,16 @@ public static class Overlays
             Padding = new Thickness(10), Margin = new Thickness(0, 0, 14, 0),
             Child = new SymbolGlyph(type) { Width = 54, Height = 40 },
         });
-        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Children = { Title($"Inside {type}") } };
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Children = { Title(Loc.F("Inside {0}", type)) } };
         if (trail.Count > 1) info.Children.Add(GameScreen.Meta(string.Join("  >  ", trail)));
         Grid.SetColumn(info, 1);
         header.Children.Add(info);
 
-        var done = new Button { Content = trail.Count > 1 ? "Back" : "Close", HorizontalAlignment = HorizontalAlignment.Right };
+        var done = new Button { Content = trail.Count > 1 ? Loc.T("Back") : Loc.T("Close"), HorizontalAlignment = HorizontalAlignment.Right };
         done.Classes.Add("primary");
         done.Click += (_, _) => back();
 
-        var top = new StackPanel { Spacing = 14, Margin = new Thickness(0, 0, 0, 14), Children = { header, Body(bp.Note) } };
+        var top = new StackPanel { Spacing = 14, Margin = new Thickness(0, 0, 0, 14), Children = { header, Body(Loc.T(bp.Note)) } };
         // Header on top, buttons at the bottom; the board takes whatever height is left.
         var layout = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
@@ -470,17 +486,17 @@ public static class Overlays
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
             if (level.IsSequential || canvas.HasMemory)
             {
-                var step = new Button { Content = "Step clock" };
+                var step = new Button { Content = Loc.T("Step clock") };
                 step.Classes.Add("ghost");
-                ToolTip.SetTip(step, "Advance the clock by one tick");
+                ToolTip.SetTip(step, Loc.T("Advance the clock by one tick"));
                 step.Click += (_, _) =>
                 {
                     canvas.Tick();
                     Sound.Play(Sfx.Clock);
                 };
-                var reset = new Button { Content = "Reset" };
+                var reset = new Button { Content = Loc.T("Reset") };
                 reset.Classes.Add("ghost");
-                ToolTip.SetTip(reset, "Clear all memory");
+                ToolTip.SetTip(reset, Loc.T("Clear all memory"));
                 reset.Click += (_, _) => canvas.ResetState();
                 actions.Children.Add(reset);
                 actions.Children.Add(step);
@@ -490,7 +506,7 @@ public static class Overlays
             footer.Children.Add(actions);
             footer.Children.Add(new TextBlock
             {
-                Text = "Click an input to flip it. Double-click a part to look inside that one too. Scroll to zoom, right-drag to pan.",
+                Text = Loc.T("Click an input to flip it. Double-click a part to look inside that one too. Scroll to zoom, right-drag to pan."),
                 TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.TextMuted,
                 Margin = new Thickness(0, 0, 14, 0),
             });
@@ -521,11 +537,11 @@ public static class Overlays
     public static Overlay ConfirmDelete(string chip, Action delete, Action keep)
     {
         var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 2, -18, 0) };
-        menu.Add("Keep it", keep, "Esc");
-        menu.Add($"Delete {chip}", delete);
+        menu.Add(Loc.T("Keep it"), keep, "Esc");
+        menu.Add(Loc.F("Delete {0}", chip), delete);
         var card = Card(420,
-            Title($"Delete {chip}?"),
-            Body("Boards that use this chip lose those parts the next time you open them. This can't be undone."),
+            Title(Loc.F("Delete {0}?", chip)),
+            Body(Loc.T("Boards that use this chip lose those parts the next time you open them. This can't be undone.")),
             menu);
         return new Overlay(card, menu.FocusFirst);
     }
@@ -540,7 +556,7 @@ public static class Overlays
         {
             VerticalAlignment = VerticalAlignment.Center,
             Spacing = 2,
-            Children = { new TextBlock { Text = c.Client, FontSize = 14, FontWeight = FontWeight.Medium }, GameScreen.Meta($"From {c.Contact}") },
+            Children = { new TextBlock { Text = c.Client, FontSize = 14, FontWeight = FontWeight.Medium }, GameScreen.Meta(Loc.F("From {0}", Loc.T(c.Contact ?? ""))) },
         };
         Grid.SetColumn(who, 1);
         header.Children.Add(who);
@@ -555,7 +571,7 @@ public static class Overlays
                 wrap.Children.Add(chip);
             }
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("72,*") };
-            g.Children.Add(GameScreen.Meta(label));
+            g.Children.Add(GameScreen.Meta(Loc.T(label)));
             Grid.SetColumn(wrap, 1);
             g.Children.Add(wrap);
             return g;
@@ -566,7 +582,7 @@ public static class Overlays
             Spacing = 0,
             Children =
             {
-                GameScreen.Meta(label),
+                GameScreen.Meta(Loc.T(label)),
                 new TextBlock { Text = value, FontFamily = Tokens.Mono, FontSize = 22, FontWeight = FontWeight.Bold, Foreground = brush },
             },
         };
@@ -580,18 +596,18 @@ public static class Overlays
 
         bool delivered = save.Completed.Contains(c.Id);
         var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 2, -18, 0) };
-        menu.Add(delivered ? "Rebuild it cheaper" : "Accept contract", accept, "Enter");
-        if (decline is not null) menu.Add("Decline offer", decline);
-        menu.Add("Back to the board", back, "Esc");
+        menu.Add(delivered ? Loc.T("Rebuild it cheaper") : Loc.T("Accept contract"), accept, "Enter");
+        if (decline is not null) menu.Add(Loc.T("Decline offer"), decline);
+        menu.Add(Loc.T("Back to the board"), back, "Esc");
 
-        var title = Title(c.Title);
+        var title = Title(Loc.T(c.Title));
         var card = Card(540,
             header,
             title,
-            Body(c.Description),
+            Body(Loc.T(c.Description)),
             new StackPanel { Spacing = 4, Children = { Pins("Inputs", c.Inputs), Pins("Outputs", c.Outputs) } },
             pay,
-            Body("You're paid the fee minus what your parts cost. Prices are on the part buttons."),
+            Body(Loc.T("You're paid the fee minus what your parts cost. Prices are on the part buttons.")),
             menu);
         return new Overlay(card, menu.FocusFirst);
     }
@@ -602,20 +618,20 @@ public static class Overlays
     {
         var content = new List<Control>
         {
-            new StackPanel { Spacing = 2, Children = { GameScreen.Meta(r.Level.Title), Title(tutorialJustFinished ? "Tutorial complete" : "Lesson complete") } },
+            new StackPanel { Spacing = 2, Children = { GameScreen.Meta(Loc.T(r.Level.Title)), Title(tutorialJustFinished ? Loc.T("Tutorial complete") : Loc.T("Lesson complete")) } },
         };
 
         if (r.Level.Unlocks is { } unlock && r.FirstClear)
             content.Add(NewPart(unlock));
 
         content.Add(Body(tutorialJustFinished
-            ? "You've built every basic chip from a single NAND gate. Clients have noticed: the contract board is open."
-            : $"Built with {r.Parts} parts."));
+            ? Loc.T("You've built every basic chip from a single NAND gate. Clients have noticed: the contract board is open.")
+            : Loc.F("Built with {0} parts.", r.Parts)));
 
         var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 4, -18, 0) };
-        if (tutorialJustFinished) menu.Add("Open the contract board", contracts, "Enter");
-        else menu.Add("Next lesson", next, "Enter");
-        menu.Add("Keep building", stay);
+        if (tutorialJustFinished) menu.Add(Loc.T("Open the contract board"), contracts, "Enter");
+        else menu.Add(Loc.T("Next lesson"), next, "Enter");
+        menu.Add(Loc.T("Keep building"), stay);
         content.Add(menu);
 
         var card = Card(480, content.ToArray());
@@ -625,9 +641,9 @@ public static class Overlays
     static Control NewPart(string unlock)
     {
         var glyph = new SymbolGlyph(unlock) { Width = 54, Height = 40 };
-        var heading = new TextBlock { Text = $"New part: {unlock}" };
+        var heading = new TextBlock { Text = Loc.F("New part: {0}", unlock) };
         heading.Classes.Add("heading");
-        var hint = new TextBlock { Text = "It's in your parts bar from now on.", TextWrapping = TextWrapping.Wrap };
+        var hint = new TextBlock { Text = Loc.T("It's in your parts bar from now on."), TextWrapping = TextWrapping.Wrap };
         hint.Classes.Add("muted");
         hint.Classes.Add("small");
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
@@ -648,7 +664,7 @@ public static class Overlays
         Control Line(string label, string value, IBrush brush, bool bold = false)
         {
             var v = new TextBlock { Text = value, FontFamily = Tokens.Mono, FontSize = 13, Foreground = brush, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal };
-            var l = new TextBlock { Text = label, FontSize = 13 };
+            var l = new TextBlock { Text = Loc.T(label), FontSize = 13 };
             l.Classes.Add("subtitle");
             return GameScreen.Row(l, v);
         }
@@ -664,7 +680,7 @@ public static class Overlays
                 Children =
                 {
                     Line("Fee", $"{r.Level.Payout} cr", Tokens.TextPrimary),
-                    Line($"Parts ({r.Parts})", $"-{r.Cost} cr", Tokens.TextSecondary),
+                    Line(Loc.F("Parts ({0})", r.Parts), $"-{r.Cost} cr", Tokens.TextSecondary),
                     rule,
                     Line("Profit", $"{r.Profit} cr", Tokens.Accent, bold: true),
                 },
@@ -682,11 +698,11 @@ public static class Overlays
         // The credits you actually gain count up with coin ticks, then the new balance settles.
         var payout = new TextBlock
         {
-            Text = earned > 0 ? "+0 cr" : "No change",
+            Text = earned > 0 ? "+0 cr" : Loc.T("No change"),
             FontFamily = Tokens.Mono, FontSize = 34, FontWeight = FontWeight.Bold,
             Foreground = earned > 0 ? Tokens.Accent : Tokens.TextMuted,
         };
-        var balance = GameScreen.Meta(earned > 0 ? "" : $"Balance {r.CreditsAfter} cr");
+        var balance = GameScreen.Meta(earned > 0 ? "" : Loc.F("Balance {0} cr", r.CreditsAfter));
         if (earned > 0)
         {
             var started = DateTime.UtcNow;
@@ -701,7 +717,7 @@ public static class Overlays
                 if (t >= 1)
                 {
                     timer.Stop();
-                    balance.Text = $"Balance {r.CreditsAfter} cr";
+                    balance.Text = Loc.F("Balance {0} cr", r.CreditsAfter);
                 }
             };
             DispatcherTimer.RunOnce(timer.Start, TimeSpan.FromMilliseconds(500));
@@ -712,25 +728,25 @@ public static class Overlays
             new StackPanel
             {
                 Spacing = 2,
-                Children = { GameScreen.Meta(r.Level.Client ?? ""), Title(finale ? "Your GPU is complete" : "Contract delivered") },
+                Children = { GameScreen.Meta(r.Level.Client ?? ""), Title(finale ? Loc.T("Your GPU is complete") : Loc.T("Contract delivered")) },
             },
             Breakdown(r),
             new StackPanel
             {
                 Spacing = 0,
-                Children = { GameScreen.Meta(r.PreviousProfit is null ? "Credits earned" : "Credits gained over your last build"), payout, balance },
+                Children = { GameScreen.Meta(r.PreviousProfit is null ? Loc.T("Credits earned") : Loc.T("Credits gained over your last build")), payout, balance },
             },
         };
         if (r.PreviousProfit is { } prev && r.Profit <= prev)
-            content.Add(Body($"Your best build for this job made {prev} cr. Beat that with cheaper parts to earn more."));
+            content.Add(Body(Loc.F("Your best build for this job made {0} cr. Beat that with cheaper parts to earn more.", prev)));
 
         var before = Career.RankFor(r.CreditsBefore);
         var after = Career.RankFor(r.CreditsAfter);
         if (after != before)
         {
-            var heading = new TextBlock { Text = $"Promoted to {after.Title}", Foreground = Tokens.Accent };
+            var heading = new TextBlock { Text = Loc.F("Promoted to {0}", Loc.T(after.Title)), Foreground = Tokens.Accent };
             heading.Classes.Add("heading");
-            var hint = new TextBlock { Text = "New clients will hire you now. Check the contract board.", TextWrapping = TextWrapping.Wrap };
+            var hint = new TextBlock { Text = Loc.T("New clients will hire you now. Check the contract board."), TextWrapping = TextWrapping.Wrap };
             hint.Classes.Add("muted");
             hint.Classes.Add("small");
             var promo = new Border
@@ -746,12 +762,12 @@ public static class Overlays
         if (r.Level.Unlocks is { } unlock && r.FirstClear) content.Add(NewPart(unlock));
 
         content.Add(Body(finale
-            ? $"{r.Level.Contact?.Split(',')[0]} writes: \"It works. Our own chip, rendering our own frame. Welcome to the team.\""
-            : $"{r.Level.Contact?.Split(',')[0]} signed off on it."));
+            ? Loc.F("{0} writes: \"It works. Our own chip, rendering our own frame. Welcome to the team.\"", r.Level.Contact?.Split(',')[0])
+            : Loc.F("{0} signed off on it.", r.Level.Contact?.Split(',')[0])));
 
         var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 4, -18, 0) };
-        menu.Add("Back to the contract board", board, "Enter");
-        menu.Add("Keep building", stay);
+        menu.Add(Loc.T("Back to the contract board"), board, "Enter");
+        menu.Add(Loc.T("Keep building"), stay);
         content.Add(menu);
 
         var card = Card(480, content.ToArray());

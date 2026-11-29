@@ -36,7 +36,7 @@ public sealed class CareerScreen : UserControl
         heading.Classes.Add("title");
         intro.Classes.Add("subtitle");
 
-        var back = GameScreen.IconButton("chevron-left", "Back", "ghost");
+        var back = GameScreen.IconButton("chevron-left", Loc.T("Back"), "ghost");
         back.Click += (_, _) =>
         {
             Sound.Play(Sfx.UiBack);
@@ -76,28 +76,28 @@ public sealed class CareerScreen : UserControl
 
         if (mode == Mode.Achievements)
         {
-            heading.Text = "Achievements";
-            intro.Text = "Milestones from your career as a chip designer. Some are for progress, some reward clever or frugal builds, and a few are secret until you find them.";
+            heading.Text = Loc.T("Achievements");
+            intro.Text = Loc.T("Milestones from your career as a chip designer. Some are for progress, some reward clever or frugal builds, and a few are secret until you find them.");
             statusIcon.Kind = "crown";
-            statusLabel.Text = "Unlocked";
+            statusLabel.Text = Loc.T("Unlocked");
             statusValue.Text = $"{save.Achievements.Count}/{Achievements.All.Length}";
-            var unlocked = Section("Unlocked");
-            var locked = Section("Still to earn");
+            var unlocked = Section(Loc.T("Unlocked"));
+            var locked = Section(Loc.T("Still to earn"));
             foreach (var a in Achievements.All)
                 (Achievements.Has(save, a.Id) ? unlocked : locked).Children.Add(AchievementCard(a));
             if (unlocked.Children.Count == 0)
             {
-                var none = new TextBlock { Text = "Nothing yet. Start the tutorial and the first one comes quickly." };
+                var none = new TextBlock { Text = Loc.T("Nothing yet. Start the tutorial and the first one comes quickly.") };
                 none.Classes.Add("muted");
                 unlocked.Children.Add(none);
             }
         }
         else if (mode == Mode.Workshop)
         {
-            heading.Text = "Chip workshop";
-            intro.Text = "Design your own parts. Name a chip, choose its pins and build what's inside from the parts you have. Saved chips appear in your parts bar for contracts and the sandbox, priced at what their insides cost.";
+            heading.Text = Loc.T("Chip workshop");
+            intro.Text = Loc.T("Design your own parts. Name a chip, choose its pins and build what's inside from the parts you have. Saved chips appear in your parts bar for contracts and the sandbox, priced at what their insides cost.");
             statusIcon.Kind = "boxes";
-            statusLabel.Text = "Chips";
+            statusLabel.Text = Loc.T("Chips");
             statusValue.Text = save.CustomChips.Count.ToString();
             var cards = Section(null);
             var add = NewChipCard();
@@ -109,10 +109,10 @@ public sealed class CareerScreen : UserControl
         {
             var lessons = Career.Lessons.ToList();
             int done = lessons.Count(l => save.Completed.Contains(l.Id));
-            heading.Text = "Tutorial";
-            intro.Text = "Learn the trade by building the basic chips yourself. Each lesson adds its chip to your parts. Finish all of them and clients start sending you contracts.";
+            heading.Text = Loc.T("Tutorial");
+            intro.Text = Loc.T("Learn the trade by building the basic chips yourself. Each lesson adds its chip to your parts. Finish all of them and clients start sending you contracts.");
             statusIcon.Kind = "layers";
-            statusLabel.Text = "Lessons";
+            statusLabel.Text = Loc.T("Lessons");
             statusValue.Text = $"{done}/{lessons.Count}";
             WrapPanel? cards = null;
             string? chapter = null;
@@ -121,7 +121,7 @@ public sealed class CareerScreen : UserControl
                 if (lessons[i].Chapter != chapter)
                 {
                     chapter = lessons[i].Chapter;
-                    cards = Section(chapter == "Basics" ? "Basics" : $"{chapter} (after the basics)");
+                    cards = Section(chapter == "Basics" ? Loc.T("Basics") : Loc.F("{0} (after the basics)", Loc.T(chapter!)));
                 }
                 var card = LessonCard(lessons[i], i);
                 if (card.IsEnabled) fallback ??= card;
@@ -132,10 +132,10 @@ public sealed class CareerScreen : UserControl
         else
         {
             int credits = Career.Credits(save);
-            heading.Text = "Contract board";
-            intro.Text = "Clients post jobs here and new offers turn up as you deliver. Read the brief, wire up what they need and keep the parts within budget: you're paid the fee minus what the parts cost. Higher ranks bring bigger clients.";
+            heading.Text = Loc.T("Contract board");
+            intro.Text = Loc.T("Clients post jobs here and new offers turn up as you deliver. Read the brief, wire up what they need and keep the parts within budget: you're paid the fee minus what the parts cost. Higher ranks bring bigger clients.");
             statusIcon.Kind = "briefcase";
-            statusLabel.Text = Career.RankFor(credits).Title;
+            statusLabel.Text = Loc.T(Career.RankFor(credits).Title);
             statusValue.Text = $"{credits} cr";
 
             void Add(WrapPanel panel, Level c)
@@ -146,14 +146,14 @@ public sealed class CareerScreen : UserControl
                 panel.Children.Add(card);
             }
 
-            if (Career.FeaturedStory(save.Completed) is { } story) Add(Section("Featured"), story);
+            if (Career.FeaturedStory(save.Completed) is { } story) Add(Section(Loc.T("Featured")), story);
 
             var offers = Career.Offers(save).ToList();
-            var offerPanel = Section("Offers");
+            var offerPanel = Section(Loc.T("Offers"));
             foreach (var c in offers) Add(offerPanel, c);
             if (offers.Count == 0)
             {
-                var none = new TextBlock { Text = "No new offers right now. Deliver more jobs or rank up and clients will get in touch.", TextWrapping = TextWrapping.Wrap };
+                var none = new TextBlock { Text = Loc.T("No new offers right now. Deliver more jobs or rank up and clients will get in touch."), TextWrapping = TextWrapping.Wrap };
                 none.Classes.Add("muted");
                 offerPanel.Children.Add(none);
             }
@@ -161,7 +161,7 @@ public sealed class CareerScreen : UserControl
             var delivered = Career.Contracts.Where(c => save.Completed.Contains(c.Id)).ToList();
             if (delivered.Count > 0)
             {
-                var panel = Section("Delivered");
+                var panel = Section(Loc.T("Delivered"));
                 foreach (var c in delivered) Add(panel, c);
             }
         }
@@ -185,15 +185,15 @@ public sealed class CareerScreen : UserControl
         bool done = save.Completed.Contains(level.Id);
 
         var top = GameScreen.Row(
-            new TextBlock { Text = $"Lesson {index + 1:00}", FontFamily = Tokens.Mono, FontSize = 11, Foreground = Tokens.TextMuted },
+            new TextBlock { Text = Loc.F("Lesson {0:00}", index + 1), FontFamily = Tokens.Mono, FontSize = 11, Foreground = Tokens.TextMuted },
             StatusIcon(done, unlocked));
-        var name = CardTitle(level.Title, unlocked);
+        var name = CardTitle(Loc.T(level.Title), unlocked);
         Control bottom = level.Unlocks is { } u
             ? new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 8,
-                Children = { new SymbolGlyph(u) { Width = 22, Height = 16, VerticalAlignment = VerticalAlignment.Center }, GameScreen.Meta($"Builds {u}") },
+                Children = { new SymbolGlyph(u) { Width = 22, Height = 16, VerticalAlignment = VerticalAlignment.Center }, GameScreen.Meta(Loc.F("Builds {0}", u)) },
             }
             : new Panel();
         return MakeCard(level, unlocked, top, name, bottom, 196);
@@ -211,20 +211,20 @@ public sealed class CareerScreen : UserControl
             Children = { Monogram(level.Client!), new TextBlock { Text = level.Client, FontSize = 12, Foreground = Tokens.TextSecondary, VerticalAlignment = VerticalAlignment.Center } },
         };
         var top = GameScreen.Row(client, StatusIcon(done, unlocked));
-        var name = CardTitle(level.Title, unlocked);
+        var name = CardTitle(Loc.T(level.Title), unlocked);
 
-        var pay = GameScreen.Mono(done && save.Earnings.TryGetValue(level.Id, out var profit) ? $"{profit} cr profit" : $"{level.Payout} cr");
+        var pay = GameScreen.Mono(done && save.Earnings.TryGetValue(level.Id, out var profit) ? Loc.F("{0} cr profit", profit) : $"{level.Payout} cr");
         pay.FontSize = 13;
         pay.Foreground = done ? Tokens.TextMuted : unlocked ? Tokens.Accent : Tokens.TextFaint;
-        string note = done ? "Improve it" : unlocked ? $"budget {level.Budget}" : ShortLock(level);
+        string note = done ? Loc.T("Improve it") : unlocked ? Loc.F("budget {0}", level.Budget) : ShortLock(level);
         var bottom = GameScreen.Row(pay, GameScreen.Meta(note));
         return MakeCard(level, unlocked, top, name, bottom, 262);
     }
 
     string ShortLock(Level level)
     {
-        if (Career.Credits(save) < level.MinCredits) return Career.RankFor(level.MinCredits).Title;
-        return level.Requires.Length > 0 ? "Needs earlier jobs" : "Locked";
+        if (Career.Credits(save) < level.MinCredits) return Loc.T(Career.RankFor(level.MinCredits).Title);
+        return level.Requires.Length > 0 ? Loc.T("Needs earlier jobs") : Loc.T("Locked");
     }
 
     Control AchievementCard(Achievement a)
@@ -234,18 +234,18 @@ public sealed class CareerScreen : UserControl
 
         var icon = new Icon { Kind = secret ? "lock" : a.Icon, Size = 18, Foreground = has ? Tokens.Accent : Tokens.TextFaint, HorizontalAlignment = HorizontalAlignment.Left };
         Control corner = has
-            ? GameScreen.Meta(when.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture))
+            ? GameScreen.Meta(when.ToLocalTime().ToString(Loc.German ? "d.M.yyyy" : "d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture))
             : new Panel();
         var title = new TextBlock
         {
-            Text = secret ? "Secret" : a.Title, FontFamily = Tokens.Display, FontSize = 17, FontWeight = FontWeight.SemiBold,
+            Text = secret ? Loc.T("Secret") : Loc.T(a.Title), FontFamily = Tokens.Display, FontSize = 17, FontWeight = FontWeight.SemiBold,
             Foreground = has ? Tokens.TextPrimary : Tokens.TextSecondary, Margin = new Thickness(0, 8, 0, 2),
         };
         // A secret with a counter shows its bar (without numbers) once the player has started on it, but not what it's for.
         var secretProgress = secret && a.Progress is { } p && p(save).Current > 0;
         var desc = new TextBlock
         {
-            Text = secretProgress ? "You're on your way to something…" : secret ? "Keep playing to discover this one." : a.Description,
+            Text = secretProgress ? Loc.T("You're on your way to something…") : secret ? Loc.T("Keep playing to discover this one.") : Loc.T(a.Description),
             TextWrapping = TextWrapping.Wrap,
         };
         desc.Classes.Add("small");
@@ -283,8 +283,8 @@ public sealed class CareerScreen : UserControl
             Children =
             {
                 new Icon { Kind = "plus", Size = 22, Foreground = Tokens.Accent, HorizontalAlignment = HorizontalAlignment.Left },
-                CardTitle("New chip", true),
-                GameScreen.Meta("Design a new part"),
+                CardTitle(Loc.T("New chip"), true),
+                GameScreen.Meta(Loc.T("Design a new part")),
             },
         };
         return Clickable(layout, 196, () => NewChipChosen?.Invoke());
@@ -294,7 +294,7 @@ public sealed class CareerScreen : UserControl
     {
         var top = GameScreen.Row(
             new SymbolGlyph(chip.Name) { Width = 30, Height = 22, HorizontalAlignment = HorizontalAlignment.Left },
-            GameScreen.Meta($"{chip.Inputs.Length} in, {chip.Outputs.Length} out"));
+            GameScreen.Meta(Loc.F("{0} in, {1} out", chip.Inputs.Length, chip.Outputs.Length)));
         var name = CardTitle(chip.Name, true);
         var cost = GameScreen.Mono($"{chip.Cost} cr");
         cost.FontSize = 13;
@@ -371,7 +371,7 @@ public sealed class CareerScreen : UserControl
         b.Classes.Add("card");
         if (!unlocked)
         {
-            ToolTip.SetTip(b, Career.LockReason(level, save));
+            ToolTip.SetTip(b, Loc.T(Career.LockReason(level, save)));
             ToolTip.SetShowOnDisabled(b, true);
         }
         b.GotFocus += (_, _) => Sound.Play(Sfx.UiMove, 30);

@@ -111,11 +111,11 @@ public static class Career
     public static string LockReason(Level level, SaveGame save)
     {
         var completed = save.Completed;
-        if (level.Kind == LevelKind.Lesson) return "Finish the previous lesson first.";
-        if (!TutorialDone(completed)) return "Finish the tutorial to open the contract board.";
-        if (Credits(save) < level.MinCredits) return $"Requires the rank {RankFor(level.MinCredits).Title}.";
-        var missing = level.Requires.Where(r => !completed.Contains(r)).Select(r => ById(r).Title).ToList();
-        return missing.Count > 0 ? $"Finish first: {string.Join(", ", missing)}." : "Not on offer right now.";
+        if (level.Kind == LevelKind.Lesson) return Loc.T("Finish the previous lesson first.");
+        if (!TutorialDone(completed)) return Loc.T("Finish the tutorial to open the contract board.");
+        if (Credits(save) < level.MinCredits) return Loc.F("Requires the rank {0}.", Loc.T(RankFor(level.MinCredits).Title));
+        var missing = level.Requires.Where(r => !completed.Contains(r)).Select(r => Loc.T(ById(r).Title)).ToList();
+        return missing.Count > 0 ? Loc.F("Finish first: {0}.", string.Join(", ", missing)) : Loc.T("Not on offer right now.");
     }
 
     /// <summary>Where "Continue" should take the player.</summary>

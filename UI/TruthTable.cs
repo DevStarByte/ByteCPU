@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using ByteGPU.Sim;
 
 namespace ByteGPU.UI;
 
@@ -95,7 +96,7 @@ public sealed class TruthTable : Control
         {
             if (groupStarts.Count > 0) x += Gap;
             groupStarts.Add(x);
-            ctx.DrawText(Ui(g.Label, Tokens.TextMuted), new Point(x, 2));
+            ctx.DrawText(Ui(Loc.T(g.Label), Tokens.TextMuted), new Point(x, 2));
             for (int i = 0; i < g.Names.Length; i++)
             {
                 ctx.DrawText(Mono(g.Names[i], Tokens.TextSecondary, 11), new Point(x, 18));

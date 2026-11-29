@@ -39,9 +39,9 @@ public static class GuideCard
         top.Children.Add(dots);
 
         var body = new StackPanel { Spacing = 12 };
-        var back = new Button { Content = "Back" };
+        var back = new Button { Content = Loc.T("Back") };
         back.Classes.Add("ghost");
-        var skip = new Button { Content = required ? "Back to lessons" : "Skip to the board" };
+        var skip = new Button { Content = Loc.T(required ? "Back to lessons" : "Skip to the board") };
         skip.Classes.Add("ghost");
         var next = new Button { MinWidth = 120 };
         next.Classes.Add("primary");
@@ -66,31 +66,31 @@ public static class GuideCard
 
             if (page == 0)
             {
-                meta.Text = $"{lessonLabel}  ·  How it works";
-                heading.Text = guide.Heading;
-                foreach (var p in guide.Explain) body.Children.Add(Para(p));
+                meta.Text = lessonLabel + "  ·  " + Loc.T("How it works");
+                heading.Text = Loc.T(guide.Heading);
+                foreach (var p in guide.Explain) body.Children.Add(Para(Loc.T(p)));
                 var tables = new WrapPanel { Orientation = Orientation.Horizontal };
                 if (guide.Reference is { } r && Library.Chips.TryGetValue(r, out var spec))
                     tables.Children.Add(Table(spec.Name, spec.Inputs, spec.Outputs, spec.Eval));
                 if (level.Spec is { } goal && level.Inputs.Length <= 3)
-                    tables.Children.Add(Table($"{level.Title}: what you'll build", level.Inputs, level.Outputs, goal));
+                    tables.Children.Add(Table(Loc.F("{0}: what you'll build", Loc.T(level.Title)), level.Inputs, level.Outputs, goal));
                 if (tables.Children.Count > 0) body.Children.Add(tables);
-                next.Content = "Tips";
+                next.Content = Loc.T("Tips");
             }
             else if (page == 1)
             {
-                meta.Text = $"{lessonLabel}  ·  Tips";
-                heading.Text = "Before you start";
-                foreach (var t in guide.Tips) body.Children.Add(Tip(t));
-                next.Content = "Quiz";
+                meta.Text = lessonLabel + "  ·  " + Loc.T("Tips");
+                heading.Text = Loc.T("Before you start");
+                foreach (var t in guide.Tips) body.Children.Add(Tip(Loc.T(t)));
+                next.Content = Loc.T("Quiz");
             }
             else
             {
                 int q = page - 2;
                 var quiz = guide.Quiz[q];
-                meta.Text = $"{lessonLabel}  ·  Question {q + 1} of {guide.Quiz.Length}";
-                heading.Text = "Check yourself";
-                body.Children.Add(new TextBlock { Text = quiz.Question, TextWrapping = TextWrapping.Wrap, FontSize = 15, FontWeight = FontWeight.Medium, Foreground = Tokens.TextPrimary });
+                meta.Text = lessonLabel + "  ·  " + Loc.F("Question {0} of {1}", q + 1, guide.Quiz.Length);
+                heading.Text = Loc.T("Check yourself");
+                body.Children.Add(new TextBlock { Text = Loc.T(quiz.Question), TextWrapping = TextWrapping.Wrap, FontSize = 15, FontWeight = FontWeight.Medium, Foreground = Tokens.TextPrimary });
                 var feedback = new TextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 20, IsVisible = false };
                 var options = new StackPanel { Spacing = 8 };
                 var optionButtons = new List<Button>();
@@ -100,7 +100,7 @@ public static class GuideCard
                     int choice = a;
                     var b = new Button
                     {
-                        Content = new TextBlock { Text = quiz.Answers[a], TextWrapping = TextWrapping.Wrap },
+                        Content = new TextBlock { Text = Loc.T(quiz.Answers[a]), TextWrapping = TextWrapping.Wrap },
                         HorizontalAlignment = HorizontalAlignment.Stretch,
                         HorizontalContentAlignment = HorizontalAlignment.Left,
                         Padding = new Thickness(14, 10),
@@ -123,7 +123,7 @@ public static class GuideCard
                             b.Foreground = Tokens.Accent;
                             foreach (var other in optionButtons) other.IsEnabled = other == b;
                             feedback.Foreground = Tokens.TextSecondary;
-                            feedback.Text = "Correct! " + quiz.Why;
+                            feedback.Text = Loc.T("Correct!") + " " + Loc.T(quiz.Why);
                             next.IsEnabled = true;
                             Sound.Play(Sfx.CasePass);
                             next.Focus();
@@ -134,7 +134,7 @@ public static class GuideCard
                             b.Foreground = Tokens.Danger;
                             b.IsEnabled = false;
                             feedback.Foreground = Tokens.Danger;
-                            feedback.Text = "Not quite. Have another look and try again.";
+                            feedback.Text = Loc.T("Not quite. Have another look and try again.");
                             Sound.Play(Sfx.CaseFail);
                         }
                     };
@@ -150,11 +150,11 @@ public static class GuideCard
                     foreach (var other in optionButtons) other.IsEnabled = other == right;
                     feedback.IsVisible = true;
                     feedback.Foreground = Tokens.TextSecondary;
-                    feedback.Text = "Correct! " + quiz.Why;
+                    feedback.Text = Loc.T("Correct!") + " " + Loc.T(quiz.Why);
                 }
                 body.Children.Add(options);
                 body.Children.Add(feedback);
-                next.Content = page == pages - 1 ? "Start building" : "Next question";
+                next.Content = Loc.T(page == pages - 1 ? "Start building" : "Next question");
                 next.IsEnabled = answered[q];
             }
             Sound.Play(Sfx.UiMove);

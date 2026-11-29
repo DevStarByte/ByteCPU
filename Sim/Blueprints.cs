@@ -10,28 +10,35 @@ public static class Blueprints
     public static Blueprint For(SaveGame save, string type)
     {
         if (save.CustomChips.FirstOrDefault(c => c.Name == type) is { } chip)
-            return new(Workshop.LevelFor(chip), Clone(chip.Source), "Your own chip, as you built it in the workshop.");
+            return new(Workshop.LevelFor(chip), Clone(chip.Source), Loc.T("Your own chip, as you built it in the workshop."));
 
         switch (type)
         {
             case "NAND":
-                return new(null, null, "NAND is where everything starts. Every other part is built from NAND gates, so there's nothing smaller inside.");
+                return new(null, null, Loc.T("NAND is where everything starts. Every other part is built from NAND gates, so there's nothing smaller inside."));
             case "CLK":
-                return new(null, null, "CLK is the clock itself: it reads 0 while the logic settles, then pulses to 1 on every tick.");
+                return new(null, null, Loc.T("CLK is the clock itself: it reads 0 while the logic settles, then pulses to 1 on every tick."));
             case "REG":
                 return FlipFlop();
         }
 
         if (Library.Levels.FirstOrDefault(l => l.Unlocks == type) is { } level)
         {
-            string where = level.Kind == LevelKind.Lesson ? $"the {level.Title} lesson" : $"the {level.Title} contract";
+            bool lesson = level.Kind == LevelKind.Lesson;
+            string title = Loc.T(level.Title);
             if (!save.Completed.Contains(level.Id))
-                return new(null, null, $"You build {type} yourself in {where}. Finish it and you can look inside here.");
+                return new(null, null, lesson
+                    ? Loc.F("You build {0} yourself in the {1} lesson. Finish it and you can look inside here.", type, title)
+                    : Loc.F("You build {0} yourself in the {1} contract. Finish it and you can look inside here.", type, title));
             if (save.Circuits.TryGetValue(level.Id, out var board) && Library.IsValid(board, level))
-                return new(level, Clone(board), $"Your build from {where}.");
-            return new(null, null, $"{type} came from {where}, but your board from it isn't saved any more. Rebuild it there to see it here.");
+                return new(level, Clone(board), lesson
+                    ? Loc.F("Your build from the {0} lesson.", title)
+                    : Loc.F("Your build from the {0} contract.", title));
+            return new(null, null, lesson
+                ? Loc.F("{0} came from the {1} lesson, but your board from it isn't saved any more. Rebuild it there to see it here.", type, title)
+                : Loc.F("{0} came from the {1} contract, but your board from it isn't saved any more. Rebuild it there to see it here.", type, title));
         }
-        return new(null, null, $"{type} is a basic part with nothing to look inside.");
+        return new(null, null, Loc.F("{0} is a basic part with nothing to look inside.", type));
     }
 
     /// <summary>
@@ -70,7 +77,7 @@ public static class Blueprints
         W(ss, sq, 0); W(sqb, sq, 1);
         W(sr, sqb, 0); W(sq, sqb, 1);
         W(sq, q, 0);
-        return new(level, c, "REG is a basic part, but this is how you could build one from 9 NANDs and the clock: two latches in a row, a master-slave flip-flop.");
+        return new(level, c, Loc.T("REG is a basic part, but this is how you could build one from 9 NANDs and the clock: two latches in a row, a master-slave flip-flop."));
     }
 
     static CircuitData Clone(CircuitData c) =>

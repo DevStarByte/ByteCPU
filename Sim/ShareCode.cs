@@ -44,7 +44,7 @@ public static class ShareCode
         text = text?.Trim() ?? "";
         if (!text.StartsWith(Prefix, StringComparison.Ordinal))
         {
-            error = "That doesn't look like a ByteGPU code. Codes start with BGPU1:";
+            error = Loc.T("That doesn't look like a ByteGPU code. Codes start with BGPU1:");
             return null;
         }
         try
@@ -57,7 +57,7 @@ public static class ShareCode
         }
         catch (Exception)
         {
-            error = "That code is damaged or incomplete. Try copying it again.";
+            error = Loc.T("That code is damaged or incomplete. Try copying it again.");
             return null;
         }
     }

@@ -75,6 +75,10 @@ public sealed class GameScreen : UserControl
     readonly WaveformView wave = new();
     bool[][]? seqGot;
     readonly Border clockBar = new();
+    readonly Border debugBar = new();
+    readonly TextBlock debugCount = Mono("");
+    readonly TextBlock debugNote = new();
+    Button debugStepButton = null!;
     readonly TextBlock tickText = Mono("");
     readonly Icon playIcon = new() { Kind = "play", Size = 14 };
     readonly Button playButton = new();
@@ -125,6 +129,19 @@ public sealed class GameScreen : UserControl
     {
         this.save = save;
         Background = Tokens.BgBase;
+        // F10 steps the debugger (starting it first), like in a code debugger.
+        KeyDown += (_, e) =>
+        {
+            if (e.Key != Avalonia.Input.Key.F10 || !debugBar.IsVisible) return;
+            if (canvas.DebugStep is null)
+            {
+                StopClock();
+                canvas.DebugStep = 0;
+                Sound.Play(Sfx.UiSelect);
+            }
+            else DebugStep();
+            e.Handled = true;
+        };
 
         title.Classes.Add("title");
         desc.Classes.Add("subtitle");
@@ -316,6 +333,123 @@ public sealed class GameScreen : UserControl
         resultDetail.IsVisible = false;
     }
 
+    /// <summary>
+    /// Debug controls (sandbox and workshop): step the signal from the inputs through the board one layer
+    /// of parts at a time. Past the last layer, a board with memory ticks the clock and starts again.
+    /// </summary>
+    Control BuildDebugBar()
+    {
+        Button Small(Control content, string tip, Action click)
+        {
+            var b = new Button { Content = content, Height = 30, MinHeight = 0, Padding = new Thickness(10, 0) };
+            b.Classes.Add("ghost");
+            ToolTip.SetTip(b, tip);
+            b.Click += (_, _) =>
+            {
+                click();
+                canvas.Focus();
+            };
+            return b;
+        }
+        Control Label(string icon, string? text)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            row.Children.Add(Follow(new Icon { Kind = icon, Size = 14 }, typeof(ContentPresenter)));
+            if (text is not null) row.Children.Add(Follow(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center }, typeof(ContentPresenter)));
+            return row;
+        }
+
+        var start = Small(Label("bug", Loc.T("Debug")), Loc.T("Step through your circuit and watch the signal reach one part at a time (F10)"), () =>
+        {
+            StopClock();
+            canvas.DebugStep = 0;
+            Sound.Play(Sfx.UiSelect);
+        });
+        var restart = Small(Label("rotate-ccw", null), Loc.T("Back to the inputs"), () =>
+        {
+            canvas.DebugStep = 0;
+            Sound.Play(Sfx.UiBack);
+        });
+        debugStepButton = Small(Label("step-forward", Loc.T("Step")), Loc.T("Move the signal one part further (F10)"), DebugStep);
+        var toEnd = Small(Label("skip-forward", null), Loc.T("Show the settled board"), () =>
+        {
+            canvas.DebugStep = canvas.DebugSteps;
+            Sound.Play(Sfx.UiMove);
+        });
+        var stop = Small(Label("x", null), Loc.T("Stop debugging"), () =>
+        {
+            canvas.DebugStep = null;
+            Sound.Play(Sfx.UiBack);
+        });
+
+        debugCount.Margin = new Thickness(8, 0, 4, 0);
+        debugCount.VerticalAlignment = VerticalAlignment.Center;
+        debugNote.FontSize = 12;
+        debugNote.TextWrapping = TextWrapping.Wrap;
+        debugNote.MaxWidth = 300;
+        debugNote.Margin = new Thickness(8, 2, 8, 4);
+        debugNote.HorizontalAlignment = HorizontalAlignment.Left;
+        debugNote.Classes.Add("muted");
+
+        var controls = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            Children =
+            {
+                new Icon { Kind = "bug", Size = 13, Foreground = Tokens.Warning, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center },
+                debugCount, restart, debugStepButton, toEnd, stop,
+            },
+        };
+        var active = new StackPanel { Children = { controls, debugNote } };
+
+        debugBar.HorizontalAlignment = HorizontalAlignment.Right;
+        debugBar.Background = Tokens.BgPanel;
+        debugBar.BorderBrush = Tokens.BorderDefault;
+        debugBar.BorderThickness = new Thickness(1);
+        debugBar.Padding = new Thickness(4);
+        debugBar.Child = new Panel { Children = { start, active } };
+        debugBar.IsVisible = false;
+
+        void Sync()
+        {
+            bool on = canvas.DebugStep is not null;
+            start.IsVisible = !on;
+            active.IsVisible = on;
+            debugBar.BorderBrush = on ? Tokens.Warning : Tokens.BorderDefault;
+            if (canvas.DebugStep is not { } d) return;
+            int last = canvas.DebugSteps;
+            debugCount.Text = Loc.F("step {0}/{1}", d, last);
+            int parts = canvas.DebugActiveCount;
+            debugNote.Text = d == 0
+                ? Loc.T("The inputs are set. Step to see which parts they reach first.")
+                : d < last
+                    ? parts == 1 ? Loc.T("1 part settles on this step (outlined).") : Loc.F("{0} parts settle on this step (outlined).", parts)
+                    : canvas.HasMemory
+                        ? Loc.T("Every part has settled. Step again to tick the clock.")
+                        : Loc.T("Every part has settled: this is what the board shows.");
+            debugStepButton.IsEnabled = d < last || canvas.HasMemory;
+        }
+        canvas.DebugChanged += Sync;
+        Sync();
+        return debugBar;
+    }
+
+    void DebugStep()
+    {
+        if (canvas.DebugStep is not { } d) return;
+        if (d < canvas.DebugSteps)
+        {
+            canvas.DebugStep = d + 1;
+            Sound.Play(Sfx.UiMove);
+        }
+        else if (canvas.HasMemory)
+        {
+            canvas.Tick(); // starts the walk again from the inputs, with the new memory
+            Sound.Play(Sfx.Clock);
+        }
+    }
+
     /// <summary>Reset / Step / Play controls for the clock, top-right of the board.</summary>
     Control BuildClockBar()
     {
@@ -379,8 +513,6 @@ public sealed class GameScreen : UserControl
         tickText.Text = Loc.F("tick {0}", 0);
 
         clockBar.HorizontalAlignment = HorizontalAlignment.Right;
-        clockBar.VerticalAlignment = VerticalAlignment.Top;
-        clockBar.Margin = new Thickness(16);
         clockBar.Background = Tokens.BgPanel;
         clockBar.BorderBrush = Tokens.BorderDefault;
         clockBar.BorderThickness = new Thickness(1);
@@ -835,7 +967,15 @@ public sealed class GameScreen : UserControl
                 coachDots,
             },
         };
-        var board = new Panel { Children = { canvas, coachCard, BuildClockBar(), BuildNoteEditor() } };
+        var tools = new StackPanel
+        {
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(16),
+            Spacing = 8,
+            Children = { BuildClockBar(), BuildDebugBar() },
+        };
+        var board = new Panel { Children = { canvas, coachCard, tools, BuildNoteEditor() } };
         Grid.SetRow(board, 2);
         g.Children.Add(board);
         return g;
@@ -982,6 +1122,8 @@ public sealed class GameScreen : UserControl
         screen.Playing = true;
         seqGot = null;
         saveChipButton.IsVisible = workshop;
+        canvas.DebugStep = null;
+        debugBar.IsVisible = workshop || level.IsSandbox;
         guideButton.IsVisible = LessonGuides.For(level.Id) is not null;
         chipsButton.IsVisible = workshop;
         screenPanel.IsVisible = level.Screen;
@@ -992,6 +1134,9 @@ public sealed class GameScreen : UserControl
         RefreshLive();
         LessonOpened?.Invoke(level);
     }
+
+    /// <summary>Rebuilds the sidebar (after something it shows changed, like the company name).</summary>
+    public void Refresh() => BuildNav();
 
     void BuildNav()
     {
@@ -1102,7 +1247,7 @@ public sealed class GameScreen : UserControl
         var next = Career.NextRank(credits);
         rankTitle.Text = Loc.T(rank.Title);
         creditsText.Text = $"{credits} cr";
-        solvedMeta.Text = $"{Loc.T(rank.Title)}, {credits} cr";
+        solvedMeta.Text = save.CompanyName is { Length: > 0 } company ? $"{company}, {credits} cr" : $"{Loc.T(rank.Title)}, {credits} cr";
         campaignBar.Value = next is null ? 1 : (double)(credits - rank.Credits) / (next.Credits - rank.Credits);
         nextRankText.Text = next is null ? Loc.T("Top rank reached") : Loc.F("{0} at {1} cr", Loc.T(next.Title), next.Credits);
         // In the tutorial the card tracks lessons; everywhere else it tracks rank.

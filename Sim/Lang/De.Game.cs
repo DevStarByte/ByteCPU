@@ -128,5 +128,23 @@ static partial class De_
         ["Built with {0} parts."] = "Gebaut mit {0} Bauteilen.",
         ["Signal loop"] = "Signalschleife",
         ["A trace feeds back into its own chain without passing through a memory part, so the output never settles. Remove that trace, or put a REG in the loop."] = "Eine Leitung führt in ihre eigene Kette zurück, ohne durch ein Speicherbauteil zu gehen, deshalb kommt der Ausgang nie zur Ruhe. Entferne diese Leitung oder setze ein REG in die Schleife.",
+
+        // ---- Debugger (sandbox and workshop) ----
+        ["Debug"] = "Debuggen",
+        ["Step through your circuit and watch the signal reach one part at a time (F10)"] =
+            "Geh deine Schaltung Schritt für Schritt durch und sieh zu, wie das Signal ein Bauteil nach dem anderen erreicht (F10)",
+        ["Back to the inputs"] = "Zurück zu den Eingängen",
+        ["Move the signal one part further (F10)"] = "Signal ein Bauteil weiter (F10)",
+        ["Show the settled board"] = "Fertig berechnete Platine zeigen",
+        ["Stop debugging"] = "Debuggen beenden",
+        ["step {0}/{1}"] = "Schritt {0}/{1}",
+        ["The inputs are set. Step to see which parts they reach first."] =
+            "Die Eingänge stehen fest. Geh einen Schritt weiter, um zu sehen, welche Bauteile sie zuerst erreichen.",
+        ["1 part settles on this step (outlined)."] = "In diesem Schritt steht 1 Bauteil fest (umrandet).",
+        ["{0} parts settle on this step (outlined)."] = "In diesem Schritt stehen {0} Bauteile fest (umrandet).",
+        ["Every part has settled. Step again to tick the clock."] =
+            "Alle Bauteile stehen fest. Noch ein Schritt lässt den Takt weiterlaufen.",
+        ["Every part has settled: this is what the board shows."] =
+            "Alle Bauteile stehen fest: So sieht die Platine am Ende aus.",
     };
 }

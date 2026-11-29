@@ -32,6 +32,24 @@ public static class Career
 
     public static int Credits(SaveGame save) => save.Earnings.Values.Sum();
 
+    public const int MinCompanyName = 2, MaxCompanyName = 24;
+
+    /// <summary>The player still has to name their company before taking contracts.</summary>
+    public static bool NeedsCompanyName(SaveGame save) => TutorialDone(save.Completed) && string.IsNullOrWhiteSpace(save.CompanyName);
+
+    /// <summary>A company name tidied up: trimmed, with runs of spaces collapsed.</summary>
+    public static string CleanCompanyName(string name) =>
+        string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+    /// <summary>What's wrong with a company name, or null when it's fine.</summary>
+    public static string? CompanyNameProblem(string name)
+    {
+        if (name.Length < MinCompanyName) return Loc.F("Give your company a name of at least {0} characters.", MinCompanyName);
+        if (name.Length > MaxCompanyName) return Loc.F("Company names can be up to {0} characters.", MaxCompanyName);
+        if (name.Any(char.IsControl)) return Loc.T("Use letters, numbers and punctuation only.");
+        return null;
+    }
+
     public static Rank RankFor(int credits) => Ranks.Last(r => credits >= r.Credits);
 
     public static Rank? NextRank(int credits) => Ranks.FirstOrDefault(r => r.Credits > credits);

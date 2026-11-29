@@ -219,5 +219,28 @@ static partial class De_
         ["Keep playing to discover this one."] = "Spiel weiter, um diesen zu entdecken.",
         ["Design a new part"] = "Ein neues Bauteil entwerfen",
         ["{0} in, {1} out"] = "{0} ein, {1} aus",
+        ["Debugging"] = "Debuggen",
+        ["In the sandbox and the chip workshop, press Debug on the board (or F10) to step through your circuit. Each step moves the signal one part further: parts it hasn't reached are greyed out, and the ones it just reached are outlined. With memory on the board, stepping past the end ticks the clock."] =
+            "In der Sandbox und in der Chip-Werkstatt kannst du auf der Platine „Debuggen“ drücken (oder F10), um deine Schaltung Schritt für Schritt durchzugehen. Jeder Schritt bringt das Signal ein Bauteil weiter: Bauteile, die es noch nicht erreicht hat, sind ausgegraut, und die gerade erreichten sind umrandet. Ist Speicher auf der Platine, lässt ein Schritt nach dem Ende den Takt weiterlaufen.",
+
+        // ---- Company name ----
+        ["Found your company"] = "Gründe deine Firma",
+        ["Rename your company"] = "Firma umbenennen",
+        ["Clients don't hire people, they hire companies. Name yours before you take your first contract."] =
+            "Kunden beauftragen keine Personen, sondern Firmen. Gib deiner einen Namen, bevor du den ersten Auftrag annimmst.",
+        ["Pick a new name. Your contracts, credits and rank stay as they are."] =
+            "Wähle einen neuen Namen. Deine Aufträge, Credits und dein Rang bleiben, wie sie sind.",
+        ["Company name"] = "Firmenname",
+        ["e.g. Northwind Silicon"] = "z. B. Nordwind Silizium",
+        ["Up to {0} characters. Clients see it on every contract."] = "Bis zu {0} Zeichen. Kunden sehen ihn bei jedem Auftrag.",
+        ["Found company"] = "Firma gründen",
+        ["Rename company"] = "Firma umbenennen",
+        ["Not now"] = "Nicht jetzt",
+        ["Give your company a name of at least {0} characters."] = "Gib deiner Firma einen Namen mit mindestens {0} Zeichen.",
+        ["Company names can be up to {0} characters."] = "Firmennamen dürfen höchstens {0} Zeichen haben.",
+        ["Use letters, numbers and punctuation only."] = "Verwende nur Buchstaben, Zahlen und Satzzeichen.",
+        ["Company"] = "Firma",
+        ["Rename"] = "Umbenennen",
+        ["{0}, {1}"] = "{0}, {1}",
     };
 }

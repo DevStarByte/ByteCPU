@@ -37,6 +37,11 @@ public sealed class SaveGame
     /// <summary>Seed and draw counter for the board, so offers survive a restart.</summary>
     public int BoardSeed { get; set; }
     public int BoardDraws { get; set; }
+    /// <summary>
+    /// The player's company, named when the contract board opens. Shown on the board and in the sidebar;
+    /// meant as the player's name in a future ranking.
+    /// </summary>
+    public string? CompanyName { get; set; }
     /// <summary>Chips the player designed in the workshop.</summary>
     public List<CustomChip> CustomChips { get; set; } = [];
     /// <summary>Unlocked achievements and when.</summary>

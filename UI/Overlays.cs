@@ -67,7 +67,7 @@ public static class Overlays
 
     // ---------- settings ----------
 
-    public static Overlay Settings(GameSettings s, Action changed, Action<string> languageChanged, Action done)
+    public static Overlay Settings(GameSettings s, Action changed, Action<string> languageChanged, Action done, string? company = null, Action? renameCompany = null)
     {
         Control Row(string label, string? hint, Control control)
         {
@@ -166,6 +166,14 @@ public static class Overlays
         doneButton.Classes.Add("primary");
         doneButton.Click += (_, _) => done();
 
+        Control CompanyRow()
+        {
+            if (string.IsNullOrWhiteSpace(company) || renameCompany is null) return new Panel { IsVisible = false };
+            var b = new Button { Content = Loc.T("Rename") };
+            b.Click += (_, _) => renameCompany();
+            return Row(Loc.T("Company"), company, b);
+        }
+
         var card = Card(480,
             Title(Loc.T("Settings")),
             Row(Loc.T("Language"), Loc.T("Text in menus, lessons and contracts"), language),
@@ -175,6 +183,7 @@ public static class Overlays
             Row(Loc.T("Straight wires"), Loc.T("Pin to pin in a straight line instead of routed traces"), straight),
             Row(Loc.T("Test playback"), Loc.T("How fast a test run steps through cases"), speed),
             Row(Loc.T("Fullscreen"), Loc.T("F11 also toggles it"), fullscreen),
+            CompanyRow(),
             Row(Loc.T("Updates"), Loc.T("Download new versions in the background"), autoUpdate),
             Row(Loc.F("Version {0}", Updater.CurrentVersion), null, checkNow),
             updateStatus,
@@ -283,6 +292,7 @@ public static class Overlays
                 Section("layers", "Unlocking", "Each tutorial lesson turns the circuit you built into a chip in your parts bar, so you build on your own earlier work."),
                 Section("clock", "Memory and the clock", "After the basics, the Memory chapter adds REG, a part that remembers. Clocked boards run in ticks: each tick the logic settles, then every memory part stores its input. Use Step and Play on the board to run the clock, and the timing diagram to check every tick. For the brave: CLK gives you the bare clock signal, so you can build memory yourself from NAND gates wired in loops."),
                 Section("boxes", "Chip workshop", "After the tutorial you can design your own parts: name a chip, pick its pins, build what's inside and save it. Your chips show up in the parts bar for contracts and the sandbox, priced at what their insides cost. Chips can hold memory too, up to 6 bits."),
+                Section("bug", "Debugging", "In the sandbox and the chip workshop, press Debug on the board (or F10) to step through your circuit. Each step moves the signal one part further: parts it hasn't reached are greyed out, and the ones it just reached are outlined. With memory on the board, stepping past the end ticks the clock."),
                 Section("crown", "Achievements", "Milestones for your progress and for clever or frugal builds, a few of them secret. See them all from the main menu."),
                 Section("image", "Shaders", "In the Graphics chapter and on shader jobs your circuit runs once for every pixel of an 8×8 screen, given that pixel's X and Y. That is exactly what a GPU does, millions of times per frame."),
                 Section("briefcase", "Contracts", "Once the tutorial is done, clients post jobs on the contract board: fridges, coffee machines, lifts, game consoles. Delivered contracts pay credits, and credits raise your rank so bigger clients will hire you."),
@@ -385,6 +395,64 @@ public static class Overlays
             error,
             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancelButton, createButton } });
         return new Overlay(card, () => name.Focus());
+    }
+
+    /// <summary>
+    /// Name your company: asked once when the contract board opens (it can't be skipped, only put off),
+    /// and from Settings to rename it.
+    /// </summary>
+    public static Overlay CompanyName(string? current, Action<string> done, Action cancel)
+    {
+        bool rename = !string.IsNullOrWhiteSpace(current);
+        var label = new TextBlock { Text = Loc.T("Company name") };
+        label.Classes.Add("label");
+        var name = new TextBox { Text = current ?? "", PlaceholderText = Loc.T("e.g. Northwind Silicon"), MaxLength = Career.MaxCompanyName };
+        var hint = new TextBlock { Text = Loc.F("Up to {0} characters. Clients see it on every contract.", Career.MaxCompanyName), Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
+        hint.Classes.Add("muted");
+        hint.Classes.Add("small");
+        var error = new TextBlock { IsVisible = false, TextWrapping = TextWrapping.Wrap };
+        error.Classes.Add("error");
+
+        void Submit()
+        {
+            string n = Career.CleanCompanyName(name.Text ?? "");
+            if (Career.CompanyNameProblem(n) is { } problem)
+            {
+                error.Text = problem;
+                error.IsVisible = true;
+                Sound.Play(Sfx.CaseFail);
+                return;
+            }
+            Sound.Play(Sfx.UiSelect);
+            done(n);
+        }
+        name.KeyDown += (_, e) =>
+        {
+            if (e.Key != Avalonia.Input.Key.Enter) return;
+            Submit();
+            e.Handled = true;
+        };
+
+        var confirm = new Button { Content = Loc.T(rename ? "Rename company" : "Found company") };
+        confirm.Classes.Add("primary");
+        confirm.Click += (_, _) => Submit();
+        var back = new Button { Content = Loc.T(rename ? "Cancel" : "Not now") };
+        back.Classes.Add("ghost");
+        back.Click += (_, _) => cancel();
+
+        var card = Card(480,
+            Title(Loc.T(rename ? "Rename your company" : "Found your company")),
+            Body(Loc.T(rename
+                ? "Pick a new name. Your contracts, credits and rank stay as they are."
+                : "Clients don't hire people, they hire companies. Name yours before you take your first contract.")),
+            new StackPanel { Children = { label, name, hint } },
+            error,
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { back, confirm } });
+        return new Overlay(card, () =>
+        {
+            name.Focus();
+            name.SelectAll();
+        });
     }
 
     public static Overlay ChipActions(SaveGame save, CustomChip chip, Action edit, Action delete, Action back)

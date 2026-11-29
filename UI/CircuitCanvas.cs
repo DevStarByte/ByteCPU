@@ -176,6 +176,9 @@ public sealed class CircuitCanvas : Control
         (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
     static (IBrush Fill, IPen Border, IPen Hover)? PartTag(int color) =>
         color >= 1 && color <= PartTagStyles.Length ? PartTagStyles[color - 1] : null;
+    /// <summary>Debug mode: a wire the signal hasn't reached yet, and the outline round parts it just reached.</summary>
+    static readonly IPen WireUnknownPen = new Pen(Tokens.WireLow, 1.5, new DashStyle([2, 4], 0));
+    static readonly IPen DebugActivePen = new Pen(Tokens.Warning, 1.5);
     static readonly IPen WireDraftPen = new Pen(Tokens.AccentHover, 1.5, new DashStyle([4, 3], 0));
     static readonly Typeface DisplayBold = new(Tokens.Display, FontStyle.Normal, FontWeight.Bold);
     static readonly Typeface DisplaySemi = new(Tokens.Display, FontStyle.Normal, FontWeight.SemiBold);
@@ -394,6 +397,59 @@ public sealed class CircuitCanvas : Control
         Ticked?.Invoke();
     }
 
+    // ---------- debug: watch the signal travel one layer of parts at a time ----------
+
+    int? debugStep;
+    Dictionary<int, int> depth = [];
+
+    /// <summary>
+    /// Debug mode: null when off. Otherwise how many layers of parts the signal has reached; parts further
+    /// along are greyed out and their wires show no value yet. Any change to the board or its inputs starts
+    /// the walk again from the inputs.
+    /// </summary>
+    public int? DebugStep
+    {
+        get => debugStep;
+        set
+        {
+            debugStep = value is { } v ? Math.Clamp(v, 0, DebugSteps) : null;
+            InvalidateVisual();
+            DebugChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Steps until the signal has reached every part and output.</summary>
+    public int DebugSteps => depth.Count == 0 ? 0 : depth.Values.Max();
+    public event Action? DebugChanged;
+
+    /// <summary>Parts that settle on the current debug step (the ones the signal just reached).</summary>
+    public int DebugActiveCount => debugStep is { } d ? depth.Count(kv => kv.Value == d && Circuit.Nodes.Any(n => n.Id == kv.Key && !n.IsIO)) : 0;
+
+    bool Reached(Node n) => debugStep is not { } d || !depth.TryGetValue(n.Id, out var x) || x <= d;
+
+    /// <summary>
+    /// How far each part is from the inputs: inputs, the clock, memory outputs and unwired parts are 0, every
+    /// other part is one more than the furthest part feeding it. Loops are cut where they close.
+    /// </summary>
+    void ComputeDepth()
+    {
+        depth = [];
+        var byId = Circuit.Nodes.ToDictionary(n => n.Id);
+        var feeds = Circuit.Wires.Where(w => byId.ContainsKey(w.FromNode)).ToLookup(w => w.ToNode, w => w.FromNode);
+        var visiting = new HashSet<int>();
+        int Depth(Node n)
+        {
+            if (depth.TryGetValue(n.Id, out var known)) return known;
+            if (n.Type is "IN" or "CLK" || !n.IsIO && Library.Chips.TryGetValue(n.Type, out var spec) && spec.IsStateful) return depth[n.Id] = 0;
+            if (!visiting.Add(n.Id)) return 0; // closes a loop
+            // Nothing wired in: the part's value is known from the start, so it isn't a step of its own.
+            int d = feeds[n.Id].Any() ? 1 + feeds[n.Id].Select(id => Depth(byId[id])).Max() : 0;
+            visiting.Remove(n.Id);
+            return depth[n.Id] = d;
+        }
+        foreach (var n in Circuit.Nodes) Depth(n);
+    }
+
     /// <summary>Clear all memory back to zero.</summary>
     public void ResetState()
     {
@@ -414,6 +470,12 @@ public sealed class CircuitCanvas : Control
         // Latches built from gates keep what they settled on, so flipping an input back doesn't undo it.
         if (live.HasLoops) State = live.CurrentState();
         loopsAllowed = live.LoopsAllowed;
+        ComputeDepth();
+        if (debugStep is not null)
+        {
+            debugStep = 0;
+            DebugChanged?.Invoke();
+        }
         hasLiveWire = Circuit.Wires.Any(w => Circuit.Nodes.Find(n => n.Id == w.FromNode) is { } f && OutValue(f, w.FromPin));
         InvalidateVisual();
     }
@@ -670,9 +732,14 @@ public sealed class CircuitCanvas : Control
     // ---------- values ----------
 
     bool OutValue(Node n, int pin) =>
-        live is not null && live.Values.TryGetValue(n.Id, out var v) && pin < v.Length && v[pin];
+        Reached(n) && live is not null && live.Values.TryGetValue(n.Id, out var v) && pin < v.Length && v[pin];
 
-    bool InValue(Node n, int pin) => live?.InputValue(n.Id, pin) ?? false;
+    bool InValue(Node n, int pin)
+    {
+        if (debugStep is not null && Circuit.Wires.Find(w => w.ToNode == n.Id && w.ToPin == pin) is { } w
+            && Circuit.Nodes.Find(x => x.Id == w.FromNode) is { } from && !Reached(from)) return false;
+        return live?.InputValue(n.Id, pin) ?? false;
+    }
 
     // ---------- input ----------
 
@@ -1111,6 +1178,11 @@ public sealed class CircuitCanvas : Control
                 var from = Circuit.Nodes.Find(n => n.Id == w.FromNode)!;
                 bool on = OutValue(from, w.FromPin);
                 var geo = Polyline(Trace(a, b));
+                if (!Reached(from))
+                {
+                    ctx.DrawGeometry(null, WireUnknownPen, geo);
+                    continue;
+                }
                 var tag = WireTag(w.Color);
                 // Hover adds a halo under the wire instead of replacing it, so its color stays visible while recoloring.
                 if (w == hoverWire) ctx.DrawGeometry(null, WireHoverPen, geo);
@@ -1221,6 +1293,21 @@ public sealed class CircuitCanvas : Control
 
     void DrawNode(DrawingContext ctx, Node n, bool ghost = false)
     {
+        if (!ghost && debugStep is { } d && depth.TryGetValue(n.Id, out var nd))
+        {
+            if (nd > d)
+            {
+                using (ctx.PushOpacity(0.35)) DrawNodeBody(ctx, n, ghost);
+                return;
+            }
+            // Just reached on this step: outline it so the eye follows the signal.
+            if (nd == d && d > 0) ctx.DrawGeometry(null, DebugActivePen, Tokens.Chamfer(NodeRect(n).Inflate(5), 12));
+        }
+        DrawNodeBody(ctx, n, ghost);
+    }
+
+    void DrawNodeBody(DrawingContext ctx, Node n, bool ghost)
+    {
         var r = NodeRect(n);
         bool hover = !ghost && n == hoverNode;
 
@@ -1254,7 +1341,9 @@ public sealed class CircuitCanvas : Control
         ctx.DrawText(title, new Point(r.X + 18, r.Y + 4));
         if (!ghost)
         {
-            var bits = string.Concat(Enumerable.Range(0, spec.Outputs.Length).Select(i => OutValue(n, i) ? '1' : '0'));
+            var bits = Reached(n)
+                ? string.Concat(Enumerable.Range(0, spec.Outputs.Length).Select(i => OutValue(n, i) ? '1' : '0'))
+                : new string('?', spec.Outputs.Length);
             var bt = Text(bits, MonoMedium, 11, bits.Contains('1') ? Tokens.Accent : Tokens.TextMuted);
             ctx.DrawText(bt, new Point(r.Right - 12 - bt.Width, r.Y + 7));
         }
@@ -1298,7 +1387,7 @@ public sealed class CircuitCanvas : Control
     void DrawTerminal(DrawingContext ctx, Node n, Rect r, bool hover, bool ghost)
     {
         bool isIn = n.Type == "IN";
-        bool v = !ghost && (isIn ? LiveInputs[n.Index] : n.Index < liveOutputs.Length && liveOutputs[n.Index]);
+        bool v = !ghost && (isIn ? LiveInputs[n.Index] : Reached(n) && n.Index < liveOutputs.Length && liveOutputs[n.Index]);
         bool hasWant = showWanted && !isIn && !ghost && n.Index < liveWanted.Length;
         bool mismatch = hasWant && liveWanted[n.Index] != v;
 
@@ -1307,7 +1396,7 @@ public sealed class CircuitCanvas : Control
 
         string label = (isIn ? Level.Inputs : Level.Outputs)[n.Index];
         var lt = Text(label, DisplaySemi, 15, Tokens.TextPrimary);
-        var bit = Text(v ? "1" : "0", MonoBold, 16, v ? Tokens.Accent : Tokens.TextMuted);
+        var bit = Text(!ghost && !Reached(n) ? "?" : v ? "1" : "0", MonoBold, 16, v ? Tokens.Accent : Tokens.TextMuted);
 
         // The bit sits in a well on the outer edge of the terminal.
         var well = isIn ? new Rect(r.X + 6, r.Y + 6, 24, r.Height - 12) : new Rect(r.Right - 30, r.Y + 6, 24, r.Height - 12);

@@ -135,7 +135,9 @@ public sealed class CareerScreen : UserControl
             heading.Text = Loc.T("Contract board");
             intro.Text = Loc.T("Clients post jobs here and new offers turn up as you deliver. Read the brief, wire up what they need and keep the parts within budget: you're paid the fee minus what the parts cost. Higher ranks bring bigger clients.");
             statusIcon.Kind = "briefcase";
-            statusLabel.Text = Loc.T(Career.RankFor(credits).Title);
+            statusLabel.Text = save.CompanyName is { Length: > 0 } company
+                ? Loc.F("{0}, {1}", company, Loc.T(Career.RankFor(credits).Title))
+                : Loc.T(Career.RankFor(credits).Title);
             statusValue.Text = $"{credits} cr";
 
             void Add(WrapPanel panel, Level c)

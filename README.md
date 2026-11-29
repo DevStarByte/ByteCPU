@@ -11,9 +11,11 @@ Built with C#, .NET 11 and [Avalonia](https://avaloniaui.net).
 - **Budgets.** Parts cost credits. Stay within the client's budget and you keep the fee minus the cost of your parts. Rebuild a delivered job more cheaply to earn the difference.
 - **Memory.** A second tutorial chapter adds a clock and the REG memory part. Build delay lines, toggles, registers and counters, then take clocked jobs like a metro turnstile, a car's turn signal and a four-phase traffic light. Clocked tests are shown as a timing diagram, tick by tick.
 - **Chip workshop.** Design your own parts: name a chip, choose its pins, build what's inside and save it. Custom chips appear in your parts bar for contracts and the sandbox, cost what their insides cost, can be built from other custom chips, and can hold up to 6 bits of memory.
+- **Debugger.** In the sandbox and the chip workshop, press Debug (or F10) to step through your circuit: the signal moves one layer of parts per step, parts it hasn't reached yet are greyed out, and the ones it just reached are outlined. On boards with memory, stepping past the end ticks the clock.
 - **Achievements.** 24 local achievements for progress, frugal or clever builds and using the tools, a couple of them secret.
 - **Ranks.** Profits raise your rank from Apprentice to Chip architect, and higher ranks unlock bigger clients.
 - **Graphics.** A third tutorial chapter explains how a GPU draws: your circuit becomes a pixel shader, picks out halves, squares and checkerboards from the bits of X and Y, mixes red, green and blue, and ends with the splash screen that gets a game studio interested.
+- **Your company.** When the contract board opens you found your own company: clients hire it by name, and you can rename it in Settings.
 - **Bitsy Robotics.** A storyline that starts right after the tutorial: a two-person garage startup hires you to wire up their parcel robot, from bumpers and line following to brakes, bump memory and a parcel counter, until it goes into production.
 - **The GPU.** A game studio hires you to build their graphics chip: your circuit becomes a pixel shader that runs once for every pixel of an 8×8 screen, ending with a full-colour frame. Then they want animation: build the frame timer, and your shaders get the frame number as an input, rendering scrolling, marching and blinking effects across 8 frames.
 

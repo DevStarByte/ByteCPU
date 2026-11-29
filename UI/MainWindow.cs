@@ -203,8 +203,43 @@ public sealed class MainWindow : Window
             keep: CloseOverlay)),
         back: CloseOverlay));
 
+    /// <summary>
+    /// Runs <paramref name="then"/> once the player has a company: the first time contracts open, the
+    /// naming card comes first.
+    /// </summary>
+    bool AskCompanyFirst(Action then)
+    {
+        if (!Career.NeedsCompanyName(save)) return false;
+        PushOverlay(Overlays.CompanyName(null,
+            done: name =>
+            {
+                save.CompanyName = name;
+                save.Save();
+                CloseOverlay();
+                then();
+            },
+            cancel: CloseOverlay));
+        return true;
+    }
+
+    void ShowRenameCompany() => PushOverlay(Overlays.CompanyName(save.CompanyName,
+        done: name =>
+        {
+            save.CompanyName = name;
+            save.Save();
+            Sound.Play(Sfx.UiSelect);
+            CloseOverlay();
+            // Settings sits underneath: build it again so it shows the new name, and refresh the screens.
+            CloseOverlay();
+            if (currentScreen == career) career.Show(careerMode);
+            if (currentScreen == game) game.Refresh();
+            ShowSettings();
+        },
+        cancel: CloseOverlay));
+
     void ShowCareer(CareerScreen.Mode mode)
     {
+        if (mode == CareerScreen.Mode.Contracts && AskCompanyFirst(() => ShowCareer(mode))) return;
         careerMode = mode;
         SwitchTo(career);
         career.Show(mode);
@@ -212,6 +247,7 @@ public sealed class MainWindow : Window
 
     void ShowBrief(Level contract)
     {
+        if (AskCompanyFirst(() => ShowBrief(contract))) return;
         bool declinable = save.Board.Contains(contract.Id);
         PushOverlay(Overlays.Brief(contract, save,
             accept: () => Play(contract),
@@ -230,6 +266,7 @@ public sealed class MainWindow : Window
 
     void Play(Level level)
     {
+        if (level.Kind == LevelKind.Contract && AskCompanyFirst(() => Play(level))) return;
         SwitchTo(game);
         game.Open(level);
     }
@@ -333,7 +370,9 @@ public sealed class MainWindow : Window
             game.SyncSettings();
         },
         languageChanged: ChangeLanguage,
-        done: CloseOverlay));
+        done: CloseOverlay,
+        company: save.CompanyName,
+        renameCompany: ShowRenameCompany));
 
     /// <summary>
     /// Switches the language: every screen is built again in the new language, the player stays where

@@ -1,4 +1,4 @@
-namespace ByteGPU.Sim;
+namespace ByteCPU.Sim;
 
 /// <summary>A multiple-choice question; <see cref="Why"/> is shown once it's answered correctly.</summary>
 public sealed record QuizQuestion(string Question, string[] Answers, int Correct, string Why);

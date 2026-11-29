@@ -1,4 +1,4 @@
-namespace ByteGPU.Sim;
+namespace ByteCPU.Sim;
 
 /// <param name="Check">For achievements that follow from the save (progress, ranks, counters). Null when the game unlocks it directly.</param>
 /// <param name="Progress">Optional (current, target) for a progress bar.</param>

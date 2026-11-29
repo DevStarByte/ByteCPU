@@ -1,12 +1,12 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="ByteGPU.App"
-             Name="ByteGPU"
+             x:Class="ByteCPU.App"
+             Name="ByteCPU"
              RequestedThemeVariant="Dark">
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://ByteGPU/Themes/Tokens.axaml" />
+        <ResourceInclude Source="avares://ByteCPU/Themes/Tokens.axaml" />
       </ResourceDictionary.MergedDictionaries>
       <!-- Fluent overrides so built-in templates pick up the shared Byte palette -->
       <ResourceDictionary.ThemeDictionaries>
@@ -26,7 +26,7 @@
 
   <Application.Styles>
     <FluentTheme />
-    <StyleInclude Source="avares://ByteGPU/Themes/Controls.axaml" />
-    <StyleInclude Source="avares://ByteGPU/Themes/Game.axaml" />
+    <StyleInclude Source="avares://ByteCPU/Themes/Controls.axaml" />
+    <StyleInclude Source="avares://ByteCPU/Themes/Game.axaml" />
   </Application.Styles>
 </Application>

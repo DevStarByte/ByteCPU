@@ -1,4 +1,4 @@
-namespace ByteGPU.Sim;
+namespace ByteCPU.Sim;
 
 static partial class De_
 {

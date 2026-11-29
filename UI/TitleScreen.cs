@@ -4,9 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
-using ByteGPU.Sim;
+using ByteCPU.Sim;
 
-namespace ByteGPU.UI;
+namespace ByteCPU.UI;
 
 /// <summary>
 /// Title screen: wordmark and main menu on the left; on the right an attract-mode board where a
@@ -54,7 +54,7 @@ public sealed class TitleScreen : UserControl
 
         var wordmark = new TextBlock
         {
-            Text = "BYTEGPU", FontFamily = Tokens.Display, FontWeight = FontWeight.Bold,
+            Text = "BYTECPU", FontFamily = Tokens.Display, FontWeight = FontWeight.Bold,
             FontSize = 84, LetterSpacing = 14, Margin = new Thickness(-4, 0, 0, 0),
         };
         var tagline = new TextBlock { Text = Loc.T("Build a graphics chip from a single NAND gate."), FontSize = 17, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 30) };

@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 
-namespace ByteGPU.UI;
+namespace ByteCPU.UI;
 
 /// <summary>
 /// Glyph from the bundled Lucide icon font (ISC licence). Use the icon's Lucide name:
@@ -17,7 +17,7 @@ public sealed class Icon : TextBlock
     public static readonly StyledProperty<double> SizeProperty =
         AvaloniaProperty.Register<Icon, double>(nameof(Size), 16);
 
-    private static readonly FontFamily IconFamily = new("avares://ByteGPU/Assets/Fonts/lucide.ttf#lucide");
+    private static readonly FontFamily IconFamily = new("avares://ByteCPU/Assets/Fonts/lucide.ttf#lucide");
 
     private static readonly FrozenDictionary<string, char> Glyphs = new Dictionary<string, char>(StringComparer.Ordinal)
     {

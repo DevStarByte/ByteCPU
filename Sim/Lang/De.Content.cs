@@ -1,4 +1,4 @@
-namespace ByteGPU.Sim;
+namespace ByteCPU.Sim;
 
 static partial class De_
 {
@@ -79,12 +79,12 @@ static partial class De_
         ["Every pin needs its own name."] = "Jeder Pin braucht einen eigenen Namen.",
 
         // Share codes
-        ["That doesn't look like a ByteGPU code. Codes start with BGPU1:"] = "Das sieht nicht nach einem ByteGPU-Code aus. Codes beginnen mit BGPU1:",
+        ["That doesn't look like a ByteCPU code. Codes start with BCPU1:"] = "Das sieht nicht nach einem ByteCPU-Code aus. Codes beginnen mit BCPU1:",
         ["That code is damaged or incomplete. Try copying it again."] = "Der Code ist beschädigt oder unvollständig. Versuch, ihn noch einmal zu kopieren.",
 
         // Updater
         ["Installed with pacman: updates come with sudo pacman -Syu."] = "Mit pacman installiert: Updates kommen mit sudo pacman -Syu.",
-        ["Updates work in copies installed with the ByteGPU installer."] = "Updates funktionieren nur mit dem ByteGPU-Installer.",
+        ["Updates work in copies installed with the ByteCPU installer."] = "Updates funktionieren nur mit dem ByteCPU-Installer.",
         ["Checking for updates…"] = "Suche nach Updates …",
         ["You have the latest version."] = "Du hast die neueste Version.",
         ["Downloading version {0}…"] = "Lade Version {0} herunter …",

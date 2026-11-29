@@ -1,4 +1,4 @@
-namespace ByteGPU.Sim;
+namespace ByteCPU.Sim;
 
 /// <summary>
 /// Evaluates a circuit for one set of input values. Memory parts output their stored state,

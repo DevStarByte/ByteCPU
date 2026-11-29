@@ -1,9 +1,9 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Media;
-using ByteGPU.Sim;
+using ByteCPU.Sim;
 
-namespace ByteGPU.UI;
+namespace ByteCPU.UI;
 
 /// <summary>
 /// Schematic symbols: ANSI/IEEE distinctive shapes for the gates (AND, NAND, OR, NOR, XOR, XNOR, NOT),

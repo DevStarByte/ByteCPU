@@ -1,5 +1,5 @@
 <!--
-  ByteGPU design tokens, shared with ByteOracle (cyber theme). Every color, size and font used by views comes from here.
+  ByteCPU design tokens, shared with ByteOracle (cyber theme). Every color, size and font used by views comes from here.
 
   Color roles
     Void #080B10 ....... window background
@@ -45,7 +45,7 @@
   <Color x:Key="WarningColor">#F5A524</Color>
 
 
-  <!-- ByteGPU: chip categories and signal levels on the board.
+  <!-- ByteCPU: chip categories and signal levels on the board.
        Gates use Trace, arithmetic uses Signal, routing/compare uses Warning, shader chips use Pulse, player-made chips use CustomPart, memory parts use MemoryPart. -->
   <Color x:Key="PulseColor">#A78BFA</Color>
   <Color x:Key="CustomPartColor">#F472B6</Color>
@@ -94,10 +94,10 @@
        Rajdhani: display - wordmark, page titles, section headings, navigation, buttons (>= 13px only)
        Inter: body copy, form text, descriptions
        JetBrains Mono: real data only - identifiers, timestamps, paths, counts, cipher names -->
-  <FontFamily x:Key="DisplayFont">avares://ByteGPU/Assets/Fonts#Rajdhani</FontFamily>
+  <FontFamily x:Key="DisplayFont">avares://ByteCPU/Assets/Fonts#Rajdhani</FontFamily>
   <FontFamily x:Key="UiFont">fonts:Inter#Inter, $Default</FontFamily>
-  <FontFamily x:Key="MonoFont">avares://ByteGPU/Assets/Fonts#JetBrains Mono</FontFamily>
-  <FontFamily x:Key="IconFont">avares://ByteGPU/Assets/Fonts/lucide.ttf#lucide</FontFamily>
+  <FontFamily x:Key="MonoFont">avares://ByteCPU/Assets/Fonts#JetBrains Mono</FontFamily>
+  <FontFamily x:Key="IconFont">avares://ByteCPU/Assets/Fonts/lucide.ttf#lucide</FontFamily>
   <x:Double x:Key="FontCaption">10.5</x:Double>
   <x:Double x:Key="FontSmall">12</x:Double>
   <x:Double x:Key="FontBody">13</x:Double>

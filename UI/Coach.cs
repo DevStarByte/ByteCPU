@@ -1,6 +1,6 @@
-using ByteGPU.Sim;
+using ByteCPU.Sim;
 
-namespace ByteGPU.UI;
+namespace ByteCPU.UI;
 
 /// <summary>What the coach can see of the player's progress on the board.</summary>
 public sealed record CoachState(CircuitData Circuit, string? Placing, int Toggles, bool TestsStarted, int Ticks = 0)

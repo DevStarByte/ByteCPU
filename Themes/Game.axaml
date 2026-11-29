@@ -1,5 +1,5 @@
 <!--
-  ByteGPU game chrome on top of the shared Byte controls.
+  ByteCPU game chrome on top of the shared Byte controls.
 
   Button.menu   full-width menu entry: the ByteOracle nav treatment (signal bar + fade) on hover and focus
   Button.card   level card on the level-select screen

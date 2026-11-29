@@ -1,4 +1,4 @@
-namespace ByteGPU.Sim;
+namespace ByteCPU.Sim;
 
 /// <summary>What's inside a part: the board it was built on, or why there isn't one.</summary>
 /// <param name="Level">The level the board belongs to (its terminals and test mode). Null when there's no board.</param>

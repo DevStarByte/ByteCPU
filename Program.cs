@@ -1,6 +1,6 @@
 using Avalonia;
 
-namespace ByteGPU;
+namespace ByteCPU;
 
 public static class Program
 {

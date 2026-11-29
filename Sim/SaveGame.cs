@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace ByteGPU.Sim;
+namespace ByteCPU.Sim;
 
 public sealed class GameSettings
 {
@@ -61,19 +61,19 @@ public sealed class SaveGame
     public HashSet<string> GuidesDone { get; set; } = [];
 
     /// <summary>
-    /// Where the save lives. On Windows this must not be %LocalAppData%\ByteGPU: that's the Velopack
+    /// Where the save lives. On Windows this must not be %LocalAppData%\ByteCPU: that's the Velopack
     /// install folder, which the installer and uninstaller wipe. Roaming AppData is ours alone.
     /// </summary>
     static readonly string Dir = Path.Combine(
         Environment.GetFolderPath(OperatingSystem.IsWindows()
             ? Environment.SpecialFolder.ApplicationData
-            : Environment.SpecialFolder.LocalApplicationData), "ByteGPU");
+            : Environment.SpecialFolder.LocalApplicationData), "ByteCPU");
     static readonly string FilePath = Path.Combine(Dir, "save.json");
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     /// <summary>Where Windows builds kept the save before it moved out of the install folder.</summary>
     static string LegacyFilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ByteGPU", "save.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ByteCPU", "save.json");
 
     public static SaveGame Load()
     {

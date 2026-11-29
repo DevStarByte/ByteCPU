@@ -198,7 +198,8 @@ public static class Overlays
     [
         ("Pin to pin", "Drag to connect a wire"),
         ("Ctrl + drop on a pin", "Connect and keep the wire for more pins"),
-        ("Click input", "Flip it between 0 and 1"),
+        ("Click input", "Flip it between 0 and 1, or count a bus up"),
+        ("Ctrl + click input", "Count a bus down"),
         ("Right-click", "Remove a part or wire"),
         ("Drag empty space", "Select parts (Shift adds to the selection)"),
         ("Right-drag", "Pan the board"),

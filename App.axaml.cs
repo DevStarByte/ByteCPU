@@ -40,7 +40,9 @@ public sealed partial class App : Application
             if (Arg("--render-icon") is { } iconPath)
             {
                 RenderIcon(iconPath, int.TryParse(Arg("--size"), out var px) ? px : 512);
-                desktop.Shutdown();
+                // Quit once the main loop runs: shutting down before it starts throws.
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => desktop.Shutdown());
+                base.OnFrameworkInitializationCompleted();
                 return;
             }
             Sound.Init();

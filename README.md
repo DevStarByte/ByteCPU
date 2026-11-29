@@ -73,6 +73,12 @@ You need the [.NET 11 SDK](https://dotnet.microsoft.com/download).
 dotnet run
 ```
 
+Check that every lesson and job can still be solved (the release workflow runs this too):
+
+```sh
+dotnet run --project Tests/Checks
+```
+
 Progress is saved to your local app data folder (`~/.local/share/ByteCPU/save.json` on Linux).
 
 ## Controls

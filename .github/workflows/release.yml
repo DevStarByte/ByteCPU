@@ -46,6 +46,11 @@ jobs:
           dotnet tool install -g vpk --version "$VPK_VERSION"
           if [[ "$RUNNER_OS" == "Linux" ]]; then sudo apt-get update -q && sudo apt-get install -y -q squashfs-tools; fi
 
+      # Every lesson and job must still be solvable; a broken level stops the release here.
+      - name: Run the checks
+        if: matrix.rid == 'linux-x64'
+        run: dotnet run --project Tests/Checks -c Release
+
       - name: Work out the version
         id: version
         run: |

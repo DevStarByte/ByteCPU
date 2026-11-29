@@ -112,7 +112,7 @@ public sealed class CareerScreen : UserControl
             var lessons = Career.Lessons.ToList();
             int done = lessons.Count(l => save.Completed.Contains(l.Id));
             heading.Text = Loc.T("Tutorial");
-            intro.Text = Loc.T("Learn the trade by building the basic chips yourself. Each lesson adds its chip to your parts. Finish all of them and clients start sending you contracts.");
+            intro.Text = Loc.T("Build a processor yourself, from a single gate up to a CPU that runs a program. Each lesson adds its chip to your parts. Finish the basics and clients start sending you contracts.");
             statusIcon.Kind = "layers";
             statusLabel.Text = Loc.T("Lessons");
             statusValue.Text = $"{done}/{lessons.Count}";
@@ -123,7 +123,10 @@ public sealed class CareerScreen : UserControl
                 if (lessons[i].Chapter != chapter)
                 {
                     chapter = lessons[i].Chapter;
-                    cards = Section(chapter == "Basics" ? Loc.T("Basics") : Loc.F("{0} (after the basics)", Loc.T(chapter!)));
+                    var needs = Career.NeedsOf(chapter!);
+                    cards = Section(needs.Length == 0 ? Loc.T(chapter!)
+                        : needs is ["Basics"] ? Loc.F("{0} (after the basics)", Loc.T(chapter!))
+                        : Loc.F("{0} (after {1})", Loc.T(chapter!), string.Join(" + ", needs.Select(Loc.T))));
                 }
                 var card = LessonCard(lessons[i], i);
                 if (card.IsEnabled) fallback ??= card;

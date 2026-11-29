@@ -142,5 +142,15 @@ static partial class De_
         ["Production run"] = "Serienstart",
         ["Finish every job for Bitsy Robotics."] = "Erledige jeden Auftrag für Bitsy Robotics.",
         ["Deliver a contract with parts costing at most a tenth of its fee."] = "Liefere einen Auftrag, dessen Bauteile höchstens ein Zehntel des Honorars kosten.",
+
+        // ---------- The processor chapters ----------
+        ["Number cruncher"] = "Zahlenknacker",
+        ["Finish the Arithmetic chapter."] = "Schließe das Kapitel „Arithmetik“ ab.",
+        ["Logic unit"] = "Rechenwerk",
+        ["Build the ALU."] = "Baue die ALU.",
+        ["Register file"] = "Registersatz",
+        ["Finish the Registers chapter."] = "Schließe das Kapitel „Register“ ab.",
+        ["It's alive!"] = "Es lebt!",
+        ["Run a program on the processor you built."] = "Lass ein Programm auf dem Prozessor laufen, den du gebaut hast.",
     };
 }

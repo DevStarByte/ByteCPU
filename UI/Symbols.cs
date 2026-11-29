@@ -74,8 +74,23 @@ public static class Symbols
                 ctx.DrawGeometry(fill, pen, Triangle(b.WithWidth(b.Width - Bubble * 2)));
                 ctx.DrawEllipse(fill, pen, new Point(b.Right - Bubble, b.Center.Y), Bubble, Bubble);
                 break;
-            case "HALF ADD" or "FULL ADD" or "ADD2":
+            case "HALF ADD" or "FULL ADD" or "ADD2" or "ADD4":
                 Block(ctx, b, pen, fill, "Σ");
+                break;
+            case "INC4":
+                Block(ctx, b, pen, fill, "+1");
+                break;
+            case "ADDSUB4":
+                Block(ctx, b, pen, fill, "±");
+                break;
+            case "ZERO4":
+                Block(ctx, b, pen, fill, "=0");
+                break;
+            case "ALU4":
+                ctx.DrawGeometry(fill, pen, Alu(b));
+                break;
+            case "DECODE":
+                Block(ctx, b, pen, fill, "DEC");
                 break;
             case "EQ3":
                 Block(ctx, b, pen, fill, "=");
@@ -83,7 +98,7 @@ public static class Symbols
             case "CLK":
                 ClockSource(ctx, b, pen, fill);
                 break;
-            case "MUX":
+            case "MUX" or "MUX4":
                 ctx.DrawGeometry(fill, pen, Mux(b));
                 break;
             default:
@@ -100,6 +115,7 @@ public static class Symbols
                         "TOGGLE" => "T",
                         "HOLD" => "H",
                         "COUNT2" => "+1",
+                        "PC4" => "PC",
                         _ => "D",
                     });
                 }
@@ -242,11 +258,30 @@ public static class Symbols
         ctx.DrawGeometry(null, pen, g);
     }
 
+    /// <summary>The ALU's schematic symbol: a trapezoid with a notch where its two operands come in.</summary>
+    static StreamGeometry Alu(Rect b)
+    {
+        var g = new StreamGeometry();
+        using var c = g.Open();
+        c.BeginFigure(b.TopLeft, true);
+        c.LineTo(new Point(b.Right, b.Y + b.Height * 0.3));
+        c.LineTo(new Point(b.Right, b.Y + b.Height * 0.7));
+        c.LineTo(b.BottomLeft);
+        c.LineTo(new Point(b.X, b.Y + b.Height * 0.62));
+        c.LineTo(new Point(b.X + b.Width * 0.25, b.Center.Y));
+        c.LineTo(new Point(b.X, b.Y + b.Height * 0.38));
+        c.EndFigure(true);
+        return g;
+    }
+
     static void Block(DrawingContext ctx, Rect b, IPen pen, IBrush? fill, string mark)
     {
         ctx.DrawRectangle(fill, pen, b);
-        var t = new FormattedText(mark, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            new Typeface(Tokens.Display, FontStyle.Normal, FontWeight.Bold), b.Height * 0.55, pen.Brush);
+        var face = new Typeface(Tokens.Display, FontStyle.Normal, FontWeight.Bold);
+        var t = new FormattedText(mark, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, b.Height * 0.55, pen.Brush);
+        // Longer marks shrink to fit inside the box.
+        if (t.Width > b.Width - 6)
+            t = new FormattedText(mark, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, b.Height * 0.55 * (b.Width - 6) / t.Width, pen.Brush);
         ctx.DrawText(t, new Point(b.Center.X - t.Width / 2, b.Center.Y - t.Height / 2));
     }
 

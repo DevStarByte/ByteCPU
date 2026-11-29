@@ -188,8 +188,8 @@ static partial class De_
             "Entwirf eigene Bauteile. Gib einem Chip einen Namen, wähle seine Pins und baue sein Inneres aus deinen Bauteilen. Gespeicherte Chips erscheinen in deiner Bauteilleiste für Aufträge und die Sandbox, zum Preis ihres Innenlebens.",
         ["Chips"] = "Chips",
         ["Tutorial"] = "Tutorial",
-        ["Learn the trade by building the basic chips yourself. Each lesson adds its chip to your parts. Finish all of them and clients start sending you contracts."] =
-            "Lerne das Handwerk, indem du die Grundchips selbst baust. Jede Lektion fügt ihren Chip zu deinen Bauteilen hinzu. Schaffst du alle, schicken dir Kunden Aufträge.",
+        ["Build a processor yourself, from a single gate up to a CPU that runs a program. Each lesson adds its chip to your parts. Finish the basics and clients start sending you contracts."] =
+            "Bau selbst einen Prozessor, vom einzelnen Gatter bis zu einer CPU, die ein Programm ausführt. Jede Lektion fügt ihren Chip deinen Bauteilen hinzu. Schließ die Grundlagen ab, und Kunden schicken dir Aufträge.",
         ["Lessons"] = "Lektionen",
         ["Basics"] = "Grundlagen",
         ["{0} (after the basics)"] = "{0} (nach den Grundlagen)",
@@ -261,5 +261,9 @@ static partial class De_
         ["Your best: {0} parts"] = "Dein Bestwert: {0} Bauteile",
         ["Solved with nothing but NAND gates"] = "Nur mit NAND-Gattern gelöst",
         ["Parts cost {0} cr"] = "Bauteile kosten {0} cr",
+
+        // ---------- The processor chapters ----------
+        ["Finish these chapters first: {0}."] = "Schließ zuerst diese Kapitel ab: {0}.",
+        ["{0} (after {1})"] = "{0} (nach {1})",
     };
 }

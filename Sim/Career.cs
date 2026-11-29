@@ -26,7 +26,28 @@ public static class Career
 
     public static Level ById(string id) => Library.Levels.First(l => l.Id == id);
 
-    /// <summary>The basics chapter is the tutorial: finishing it opens contracts, the workshop and the memory chapter.</summary>
+    /// <summary>
+    /// The chapters each tutorial chapter builds on. Its first lesson opens once they're all finished;
+    /// the basics need nothing.
+    /// </summary>
+    public static readonly Dictionary<string, string[]> ChapterNeeds = new()
+    {
+        ["Arithmetic"] = ["Basics"],
+        ["ALU"] = ["Arithmetic"],
+        ["Memory"] = ["Basics"],
+        ["Registers"] = ["ALU", "Memory"],
+        ["Processor"] = ["Registers"],
+    };
+
+    /// <summary>Chapters whose lessons run on the clock, so memory parts are allowed in them.</summary>
+    public static readonly HashSet<string> ClockedChapters = ["Memory", "Registers", "Processor"];
+
+    public static bool ChapterDone(string chapter, ISet<string> completed) =>
+        Lessons.Where(l => l.Chapter == chapter).All(l => completed.Contains(l.Id));
+
+    public static string[] NeedsOf(string chapter) => ChapterNeeds.TryGetValue(chapter, out var needs) ? needs : [];
+
+    /// <summary>The basics chapter is the tutorial: finishing it opens contracts, the workshop and the next chapters.</summary>
     public static bool TutorialDone(ISet<string> completed) =>
         Lessons.Where(l => l.Chapter == "Basics").All(l => completed.Contains(l.Id));
 
@@ -154,12 +175,12 @@ public static class Career
             case LevelKind.Workshop:
                 return true;
             case LevelKind.Lesson:
-                // Lessons go in order within a chapter; the later chapters (Memory, Graphics) each open
-                // once the basics are done, so they can be played in either order.
+                // Lessons go in order within a chapter; a chapter opens once the chapters it builds on are done
+                // (Memory and Arithmetic both open after the basics, so they can be played in either order).
                 var chapter = Lessons.Where(l => l.Chapter == level.Chapter).ToList();
                 int i = chapter.IndexOf(level);
                 if (i > 0) return completed.Contains(chapter[i - 1].Id);
-                return level.Chapter == "Basics" || TutorialDone(completed);
+                return NeedsOf(level.Chapter).All(c => ChapterDone(c, completed));
             default:
                 if (completed.Contains(level.Id)) return true;
                 if (!TutorialDone(completed) || Credits(save) < level.MinCredits) return false;
@@ -172,9 +193,14 @@ public static class Career
     {
         var completed = save.Completed;
         if (level.Kind == LevelKind.Lesson)
-            return level.Chapter != "Basics" && level == Lessons.First(l => l.Chapter == level.Chapter)
+        {
+            if (level != Lessons.First(l => l.Chapter == level.Chapter)) return Loc.T("Finish the previous lesson first.");
+            var chapters = NeedsOf(level.Chapter).Where(c => !ChapterDone(c, completed)).ToList();
+            if (chapters.Count == 0) return Loc.T("Finish the previous lesson first.");
+            return chapters is ["Basics"]
                 ? Loc.T("Finish the basics first.")
-                : Loc.T("Finish the previous lesson first.");
+                : Loc.F("Finish these chapters first: {0}.", string.Join(", ", chapters.Select(Loc.T)));
+        }
         if (!TutorialDone(completed)) return Loc.T("Finish the tutorial to open the contract board.");
         if (Credits(save) < level.MinCredits) return Loc.F("Requires the rank {0}.", Loc.T(RankFor(level.MinCredits).Title));
         var missing = level.Requires.Where(r => !completed.Contains(r)).Select(r => Loc.T(ById(r).Title)).ToList();

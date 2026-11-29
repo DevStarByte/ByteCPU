@@ -22,6 +22,27 @@ public static class Library
                 Eval = i => { int s = (i[0] ? 1 : 0) + (i[1] ? 2 : 0) + (i[2] ? 1 : 0) + (i[3] ? 2 : 0); return [Bit(s, 0), Bit(s, 1), Bit(s, 2)]; }, Category = ChipCategory.Arithmetic },
         new() { Name = "EQ3", Summary = "EQ is 1 when the 3-bit numbers A and B are equal.", Cost = 12, Inputs = ["A0", "A1", "A2", "B0", "B1", "B2"], Outputs = ["EQ"],
                 Eval = i => [i[0] == i[3] && i[1] == i[4] && i[2] == i[5]], Category = ChipCategory.Routing },
+
+        // The processor's parts: 4-bit arithmetic, the ALU and instruction decoding.
+        new() { Name = "ADD4", Summary = "Adds two 4-bit numbers plus a carry in: S3..S0 is the low four bits of A + B + CIN, COUT the carry out.", Cost = 36,
+                Inputs = [.. Pins("A", 4), .. Pins("B", 4), "CIN"], Outputs = [.. Pins("S", 4), "COUT"],
+                Eval = i => B4(N(i, 0, 4) + N(i, 4, 4) + (i[8] ? 1 : 0), 5), Category = ChipCategory.Arithmetic },
+        new() { Name = "INC4", Summary = "Adds 1 to a 4-bit number. C is 1 when it wraps from 15 back to 0.", Cost = 24,
+                Inputs = Pins("A", 4), Outputs = [.. Pins("S", 4), "C"], Eval = i => B4(N(i, 0, 4) + 1, 5), Category = ChipCategory.Arithmetic },
+        new() { Name = "ADDSUB4", Summary = "Adds B to A when SUB is 0 and subtracts it when SUB is 1 (results wrap around). C is the adder's carry: when subtracting, 1 means A was at least B.", Cost = 52,
+                Inputs = [.. Pins("A", 4), .. Pins("B", 4), "SUB"], Outputs = [.. Pins("S", 4), "C"],
+                Eval = i => { int r = Alu(i[8] ? 1 : 0, N(i, 0, 4), N(i, 4, 4), out bool c); return [.. B4(r, 4), c]; }, Category = ChipCategory.Arithmetic },
+        new() { Name = "ZERO4", Summary = "Z is 1 when all four bits of A are 0.", Cost = 10,
+                Inputs = Pins("A", 4), Outputs = ["Z"], Eval = i => [N(i, 0, 4) == 0], Category = ChipCategory.Routing },
+        new() { Name = "MUX4", Summary = "A 4-bit switch: O3..O0 follow A when SEL is 0, and B when SEL is 1.", Cost = 24,
+                Inputs = ["SEL", .. Pins("A", 4), .. Pins("B", 4)], Outputs = Pins("O", 4),
+                Eval = i => B4(i[0] ? N(i, 5, 4) : N(i, 1, 4), 4), Category = ChipCategory.Routing },
+        new() { Name = "ALU4", Summary = "The arithmetic logic unit. F1 F0 picks the operation: 00 A + B, 01 A − B, 10 A AND B, 11 A OR B. C is the carry, Z is 1 when the result is 0.", Cost = 120,
+                Inputs = ["F0", "F1", .. Pins("A", 4), .. Pins("B", 4)], Outputs = [.. Pins("R", 4), "C", "Z"],
+                Eval = i => { int r = Alu(N(i, 0, 2), N(i, 2, 4), N(i, 6, 4), out bool c); return [.. B4(r, 4), c, r == 0]; }, Category = ChipCategory.Arithmetic },
+        new() { Name = "DECODE", Summary = "The instruction decoder: turns the 3-bit opcode (and the zero flag Z) into the control lines that steer the processor.", Cost = 30,
+                Inputs = ["OP0", "OP1", "OP2", "Z"], Outputs = ["WRITE", "PASS", "F0", "F1", "JUMP"],
+                Eval = i => Decode(N(i, 0, 3), i[3]), Category = ChipCategory.Routing },
         // Memory parts: their outputs are what they stored on the previous clock tick.
         new() { Name = "REG", Summary = "Memory: on each clock tick, stores D. Q shows what D was one tick ago.", Cost = 5, Inputs = ["D"], Outputs = ["Q"], Category = ChipCategory.Memory,
                 StateBits = 1, Next = (i, s) => i[0] ? 1 : 0, Eval = _ => [false] },
@@ -31,15 +52,17 @@ public static class Library
                 StateBits = 1, Next = (i, s) => i[1] ? (i[0] ? 1 : 0) : s, Eval = _ => [false] },
         new() { Name = "COUNT2", Summary = "Memory: a 2-bit counter. On each tick where EN is 1, Q1 Q0 counts up by one (0, 1, 2, 3, then back to 0).", Cost = 16, Inputs = ["EN"], Outputs = ["Q0", "Q1"], Category = ChipCategory.Memory,
                 StateBits = 2, Next = (i, s) => i[0] ? s + 1 : s, Eval = _ => [false, false] },
+        new() { Name = "REG4", Summary = "Memory: a 4-bit register. On a tick where LOAD is 1, stores D3..D0. Q3..Q0 show what's stored.", Cost = 40,
+                Inputs = [.. Pins("D", 4), "LOAD"], Outputs = Pins("Q", 4), Category = ChipCategory.Memory,
+                StateBits = 4, Next = (i, s) => i[4] ? N(i, 0, 4) : s, Eval = _ => new bool[4] },
+        new() { Name = "PC4", Summary = "Memory: the program counter. Each tick it counts up by one, or jumps to A3..A0 when JUMP is 1. PC3..PC0 is the address of the current instruction.", Cost = 60,
+                Inputs = ["JUMP", .. Pins("A", 4)], Outputs = Pins("PC", 4), Category = ChipCategory.Memory,
+                StateBits = 4, Next = (i, s) => i[0] ? N(i, 1, 4) : (s + 1) & 15, Eval = _ => new bool[4] },
         // The clock itself, for building memory from NAND gates. The evaluator drives its output.
         new() { Name = "CLK", Summary = "The clock signal: 0 while the logic settles, then a short pulse of 1 on every tick. With it, NAND gates wired in loops can remember, just like a REG.", Cost = 1,
                 Inputs = [], Outputs = ["CLK"], Category = ChipCategory.Memory, Eval = _ => [false] },
     }.ToDictionary(c => c.Name);
 
-    /// <summary>
-    /// Builds a clocked test from one 0/1 pattern per input and a reference model of the device:
-    /// given this tick's inputs and the current state, the model returns the outputs and the next state.
-    /// </summary>
     /// <summary>
     /// Test cases for a level with too many inputs to try them all: the <paramref name="must"/> rows (edge
     /// cases worth checking every time), then random rows up to <paramref name="count"/>. The seed keeps the
@@ -62,6 +85,10 @@ public static class Library
         return rows.ToArray();
     }
 
+    /// <summary>
+    /// Builds a clocked test from one 0/1 pattern per input and a reference model of the device:
+    /// given this tick's inputs and the current state, the model returns the outputs and the next state.
+    /// </summary>
     static SequenceTest Seq(string[] patterns, Func<bool[], int, (bool[] Out, int Next)> model)
     {
         int ticks = patterns[0].Length;
@@ -81,6 +108,77 @@ public static class Library
         int v = 0;
         for (int b = 0; b < count; b++) if (i[from + b]) v |= 1 << b;
         return v;
+    }
+
+    /// <summary>Pin names for a number: Pins("A", 4) is A0, A1, A2, A3 (A0 is the low bit).</summary>
+    static string[] Pins(string name, int count) => Enumerable.Range(0, count).Select(b => name + b).ToArray();
+
+    /// <summary>The low <paramref name="count"/> bits of a number, low bit first.</summary>
+    static bool[] B4(int v, int count) => Enumerable.Range(0, count).Select(b => Bit(v, b)).ToArray();
+
+    /// <summary>
+    /// What ALU4 does: F = 0 add, 1 subtract, 2 AND, 3 OR, on 4-bit numbers. The carry is the adder's
+    /// carry out; subtracting adds the inverted B plus 1, so C is 1 when A is at least B.
+    /// </summary>
+    static int Alu(int f, int a, int b, out bool carry)
+    {
+        carry = false;
+        switch (f)
+        {
+            case 0: carry = a + b > 15; return (a + b) & 15;
+            case 1: carry = a + (~b & 15) + 1 > 15; return (a - b) & 15;
+            case 2: return a & b;
+            default: return a | b;
+        }
+    }
+
+    // ---------- The instruction set of the tutorial's 4-bit processor ----------
+    // An instruction is 7 bits: a 3-bit opcode OP and a 4-bit number N. There is one register, the
+    // accumulator ACC. The opcodes are numbered so the ALU's F1 F0 are just OP2 and OP0.
+    const int NOP = 0, LDI = 1, ADD = 2, SUB = 3, AND = 4, OR = 5, JMP = 6, JZ = 7;
+
+    /// <summary>DECODE's control lines for an opcode: WRITE, PASS, F0, F1, JUMP.</summary>
+    static bool[] Decode(int op, bool zero) =>
+        [op is >= LDI and <= OR, op == LDI, Bit(op, 0), Bit(op, 2), op == JMP || op == JZ && zero];
+
+    /// <summary>One instruction as an input row: OP2..OP0 then N3..N0.</summary>
+    static long I(int op, int n) => op | n << 3;
+
+    /// <summary>A clocked test whose inputs on each tick are given as row numbers (input 0 is the low bit).</summary>
+    static SequenceTest Ticks(int inputs, long[] rows, Func<bool[], int, (bool[] Out, int Next)> model)
+    {
+        var ins = new bool[rows.Length][];
+        var exp = new bool[rows.Length][];
+        int state = 0;
+        for (int t = 0; t < rows.Length; t++)
+        {
+            ins[t] = Evaluator.Row(rows[t], inputs);
+            (exp[t], state) = model(ins[t], state);
+        }
+        return new SequenceTest(ins, exp);
+    }
+
+    /// <summary>
+    /// The test bench plays a program from ROM: on each tick it feeds the instruction at the address the
+    /// correct processor would be at, and expects PC and ACC as they are before that instruction runs.
+    /// A processor that goes wrong shows a different PC or ACC on the next tick.
+    /// </summary>
+    static SequenceTest Program(long[] rom, int ticks)
+    {
+        var ins = new bool[ticks][];
+        var exp = new bool[ticks][];
+        int pc = 0, acc = 0;
+        for (int t = 0; t < ticks; t++)
+        {
+            long instruction = pc < rom.Length ? rom[pc] : I(NOP, 0);
+            ins[t] = Evaluator.Row(instruction, 7);
+            exp[t] = [.. B4(pc, 4), .. B4(acc, 4)];
+            int op = (int)(instruction & 7), n = (int)(instruction >> 3);
+            var c = Decode(op, acc == 0);
+            if (c[0]) acc = c[1] ? n : Alu(N(c, 2, 2), acc, n, out _);
+            pc = c[4] ? n : (pc + 1) & 15;
+        }
+        return new SequenceTest(ins, exp);
     }
 
     public static readonly Level[] Levels =
@@ -120,6 +218,32 @@ public static class Library
             Inputs = ["A0", "A1", "A2", "B0", "B1", "B2"], Outputs = ["EQ"], Spec = Chips["EQ3"].Eval,
             Description = "EQ is 1 when the 3-bit numbers A and B are equal.\n\nTwo bits are equal when they are NOT different. Finish this and the contract board opens." },
 
+        // ---------- Arithmetic chapter: numbers four bits wide ----------
+        new() { Id = "a-add4", Kind = LevelKind.Lesson, Chapter = "Arithmetic", Title = "ADD4", Unlocks = "ADD4",
+            Inputs = [.. Pins("A", 4), .. Pins("B", 4), "CIN"], Outputs = [.. Pins("S", 4), "COUT"], Spec = Chips["ADD4"].Eval,
+            Cases = Cases(9, 24, 401, 0, 511, 31, 241, 271, 53),
+            Description = "A processor works on numbers several bits wide. Ours uses 4 bits: 0 to 15.\n\nAdd A3..A0 and B3..B0 plus the carry CIN. S3..S0 is the sum and COUT the carry out of the top bit.\n\nHint: one full adder per bit, each passing its carry to the next. That's a ripple-carry adder." },
+        new() { Id = "a-inc", Kind = LevelKind.Lesson, Chapter = "Arithmetic", Title = "INC4", Unlocks = "INC4",
+            Inputs = Pins("A", 4), Outputs = [.. Pins("S", 4), "C"], Spec = Chips["INC4"].Eval,
+            Description = "Add 1 to A. C is 1 when the count wraps from 15 back to 0.\n\nA processor does this all the time: it's how it moves on to the next instruction.\n\nHint: adding 1 is a chain of half adders, the first one adding the 1." },
+        new() { Id = "a-sub", Kind = LevelKind.Lesson, Chapter = "Arithmetic", Title = "ADDSUB4", Unlocks = "ADDSUB4",
+            Inputs = [.. Pins("A", 4), .. Pins("B", 4), "SUB"], Outputs = [.. Pins("S", 4), "C"], Spec = Chips["ADDSUB4"].Eval,
+            Cases = Cases(9, 24, 402, 0, 256, 272, 341, 313, 403, 255, 511),
+            Description = "When SUB is 0, add: S = A + B. When SUB is 1, subtract: S = A − B. Results wrap around, so 0 − 1 gives 15.\n\nC is the adder's carry out. When subtracting it's 1 if A was at least B.\n\nHint: A − B is the same as A + (NOT B) + 1. XOR flips a bit only when its other input is 1." },
+        new() { Id = "a-zero", Kind = LevelKind.Lesson, Chapter = "Arithmetic", Title = "ZERO4", Unlocks = "ZERO4",
+            Inputs = Pins("A", 4), Outputs = ["Z"], Spec = Chips["ZERO4"].Eval,
+            Description = "Z is 1 when the number A is 0, that is when all four bits are 0.\n\nProcessors keep this as the zero flag, so a program can ask \"did that come out as 0?\" and act on the answer." },
+
+        // ---------- ALU chapter: one unit that does all the maths ----------
+        new() { Id = "u-mux4", Kind = LevelKind.Lesson, Chapter = "ALU", Title = "MUX4", Unlocks = "MUX4",
+            Inputs = ["SEL", .. Pins("A", 4), .. Pins("B", 4)], Outputs = Pins("O", 4), Spec = Chips["MUX4"].Eval,
+            Cases = Cases(9, 20, 403, 0, 1, 30, 31, 480, 481, 330, 331),
+            Description = "A selector for whole numbers: when SEL is 0, O3..O0 is A. When SEL is 1, it's B.\n\nInside a processor, selectors pick which value goes where: which result to keep, which address to jump to.\n\nHint: one MUX per bit, all sharing the same SEL." },
+        new() { Id = "u-alu", Kind = LevelKind.Lesson, Chapter = "ALU", Title = "ALU4", Unlocks = "ALU4",
+            Inputs = ["F0", "F1", .. Pins("A", 4), .. Pins("B", 4)], Outputs = [.. Pins("R", 4), "C", "Z"], Spec = Chips["ALU4"].Eval,
+            Cases = Cases(10, 36, 404, 0, 1, 2, 3, 688, 689, 690, 691, 340, 341, 342, 343, 124, 125, 126, 127),
+            Description = "The heart of every processor: the arithmetic logic unit. F1 F0 picks what it does with A and B:\n\n00  R = A + B\n01  R = A − B\n10  R = A AND B (bit by bit)\n11  R = A OR B (bit by bit)\n\nC is the adder's carry for 00 and 01, and 0 for the logic operations. Z is 1 when R is 0.\n\nHint: work out every answer at once, then let selectors pick the one F asks for." },
+
         // ---------- Memory chapter: clocked circuits ----------
         new() { Id = "m-delay", Kind = LevelKind.Lesson, Chapter = "Memory", Title = "Delay line",
             Inputs = ["IN"], Outputs = ["OUT"],
@@ -137,6 +261,33 @@ public static class Library
             Inputs = ["EN"], Outputs = ["Q0", "Q1"],
             Sequence = Seq(["1111011101111011"], (i, s) => ([(s & 1) == 1, (s & 2) == 2], i[0] ? (s + 1) & 3 : s)),
             Description = "Count clock ticks. Q1 Q0 is a 2-bit number that goes up by one on every tick where EN is 1, wrapping from 3 back to 0.\n\nHint: two REGs hold the count. Adding 1 is a job for a half adder." },
+
+        // ---------- Registers chapter: numbers that stay ----------
+        new() { Id = "r-reg4", Kind = LevelKind.Lesson, Chapter = "Registers", Title = "REG4", Unlocks = "REG4",
+            Inputs = [.. Pins("D", 4), "LOAD"], Outputs = Pins("Q", 4),
+            Sequence = Ticks(5, [21, 9, 3, 19, 12, 31, 0, 16, 10, 26, 6, 22, 17, 14, 24, 2],
+                (i, s) => (B4(s, 4), i[4] ? N(i, 0, 4) : s)),
+            Description = "A register holds a whole number. On a tick where LOAD is 1, store D3..D0. Otherwise keep what's there. Q3..Q0 shows the stored number.\n\nHint: it's four of the HOLD you built in the Memory chapter, side by side." },
+        new() { Id = "r-pc", Kind = LevelKind.Lesson, Chapter = "Registers", Title = "Program counter", Unlocks = "PC4",
+            Inputs = ["JUMP", .. Pins("A", 4)], Outputs = Pins("PC", 4),
+            Sequence = Ticks(5, [14, 0, 6, 19, 4, 0, 29, 10, 0, 2, 5, 30, 0, 1, 12, 0],
+                (i, s) => (B4(s, 4), i[0] ? N(i, 1, 4) : (s + 1) & 15)),
+            Description = "A program is a list of instructions in memory, numbered 0, 1, 2 and so on. The program counter remembers the number of the one running now.\n\nPC starts at 0. On every tick it moves on by one (from 15 back to 0). On a tick where JUMP is 1 it jumps to A3..A0 instead.\n\nHint: a register for PC, INC4 for the next number, and MUX4 to pick between counting and jumping." },
+        new() { Id = "r-acc", Kind = LevelKind.Lesson, Chapter = "Registers", Title = "Accumulator",
+            Inputs = ["F0", "F1", "WRITE", .. Pins("N", 4)], Outputs = Pins("ACC", 4),
+            Sequence = Ticks(7, [44, 28, 21, 102, 31, 72, 61, 124, 12, 87, 101, 2, 62, 53, 7, 76],
+                (i, s) => (B4(s, 4), i[2] ? Alu(N(i, 0, 2), s, N(i, 3, 4), out _) : s)),
+            Description = "Join the ALU to a register and you get an accumulator: a register that keeps a running result.\n\nACC starts at 0. On a tick where WRITE is 1, ACC becomes ACC (op) N, with F1 F0 choosing the operation as in the ALU. When WRITE is 0, ACC stays.\n\nHint: the register's own output goes back into the ALU as A." },
+
+        // ---------- Processor chapter: instructions, and a program that runs ----------
+        new() { Id = "p-decode", Kind = LevelKind.Lesson, Chapter = "Processor", Title = "Decoder", Unlocks = "DECODE",
+            Inputs = ["OP0", "OP1", "OP2", "Z"], Outputs = ["WRITE", "PASS", "F0", "F1", "JUMP"], Spec = Chips["DECODE"].Eval,
+            Description = "Our processor understands 8 instructions. Each has a 3-bit opcode OP and a 4-bit number N:\n\n0 NOP  do nothing\n1 LDI  ACC = N\n2 ADD  ACC = ACC + N\n3 SUB  ACC = ACC − N\n4 AND  ACC = ACC AND N\n5 OR   ACC = ACC OR N\n6 JMP  jump to N\n7 JZ   jump to N if ACC is 0 (Z = 1)\n\nThe decoder turns OP into control lines: WRITE (ACC changes: opcodes 1 to 5), PASS (ACC takes N as it is: LDI), F1 F0 (the ALU operation: they're just OP2 and OP0) and JUMP." },
+        new() { Id = "p-cpu", Kind = LevelKind.Lesson, Chapter = "Processor", Title = "CPU core",
+            Inputs = ["OP0", "OP1", "OP2", .. Pins("N", 4)], Outputs = [.. Pins("PC", 4), .. Pins("ACC", 4)],
+            Sequence = Program([I(LDI, 5), I(ADD, 3), I(SUB, 1), I(AND, 6), I(OR, 1), I(NOP, 0), I(JZ, 0), I(SUB, 7),
+                                I(JZ, 11), I(LDI, 15), I(NOP, 0), I(ADD, 2), I(JMP, 14), I(LDI, 9), I(SUB, 3), I(JMP, 1)], 24),
+            Description = "Put it all together: a processor that runs a program.\n\nOn every tick the program memory hands you the instruction at address PC, as OP and N. Run it: the decoder sets the control lines, the ALU works out ACC (op) N, and the program counter moves on or jumps.\n\nPC and ACC both start at 0 and must show the values before each instruction runs. Z is whether ACC is 0 right now.\n\nParts: PC4, REG4 for ACC, DECODE, ALU4, ZERO4, and MUX4 to load N directly for LDI." },
 
         // ---------- Contracts: real devices for (fictional) clients ----------
         new() { Id = "fridge-door", Kind = LevelKind.Contract, Budget = 15, Title = "Fridge door module",
@@ -371,10 +522,10 @@ public static class Library
     public static List<string> Available(Level level, ISet<string> completed)
     {
         var list = new List<string> { "NAND" };
-        // Memory parts come with the memory chapter and are then usable in contracts, the sandbox and the workshop
-        // (not in the basics lessons).
+        // Memory parts come with the memory chapter and are then usable in the clocked chapters, contracts, the
+        // sandbox and the workshop (not in the lessons that test a truth table).
         bool memory = Career.TutorialDone(completed) &&
-            (level.Kind == LevelKind.Lesson && level.Chapter == "Memory" || level.Kind is LevelKind.Contract or LevelKind.Sandbox or LevelKind.Workshop);
+            (level.Kind == LevelKind.Lesson && Career.ClockedChapters.Contains(level.Chapter) || level.Kind is LevelKind.Contract or LevelKind.Sandbox or LevelKind.Workshop);
         if (memory) list.Add("REG");
         // The bare clock signal, for latches built from gates: only where loops are allowed.
         if (memory && (level.IsSequential || level.IsSandbox)) list.Add("CLK");

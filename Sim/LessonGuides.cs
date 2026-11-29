@@ -281,5 +281,200 @@ public static class LessonGuides
                 Q("When does Q1 change?", ["On every tick", "When Q0 and EN are both 1", "When EN is 0"], 1,
                     "That's exactly when bit 0 carries."),
             ]),
+
+        // ---------- Arithmetic: numbers four bits wide ----------
+        ["a-add4"] = new("Adding bigger numbers",
+            [
+                "One wire holds one bit, so a bigger number travels on several wires side by side. Four wires make a 4-bit number: A0 is worth 1, A1 is worth 2, A2 is worth 4 and A3 is worth 8. That gives 0 to 15.",
+                "You add 4-bit numbers the way you add on paper: column by column from the right, carrying into the next column. Each column is a full adder, which adds its two bits plus the carry coming in.",
+                "Chain four full adders and the carry ripples from bit 0 up to bit 3. That's a ripple-carry adder, the simplest way computers add.",
+            ],
+            [
+                "Wire each full adder's COUT into the CIN of the adder for the next bit up.",
+                "The first adder's carry in is the level's CIN, and the last adder's carry out is COUT.",
+                "Flip a few inputs by hand: set A to 15 and B to 1, and watch the carry ripple all the way up.",
+            ],
+            [
+                Q("A3 A2 A1 A0 = 0 1 1 0. What number is A?", ["3", "6", "12"], 1,
+                    "A2 is worth 4 and A1 is worth 2, so A = 4 + 2 = 6."),
+                Q("What do you get for 9 + 9 with CIN = 0?", ["S = 2, COUT = 1", "S = 18, COUT = 0", "S = 9, COUT = 1"], 0,
+                    "9 + 9 = 18 = 16 + 2. Four bits only hold the 2; the 16 goes out as COUT."),
+            ],
+            Reference: "FULL ADD"),
+
+        ["a-inc"] = new("Counting up",
+            [
+                "Adding 1 is so common that processors have a circuit just for it. The program counter uses one to step from one instruction to the next.",
+                "You don't need full adders for it. The first column adds A0 + 1, and every column after that only adds its bit and the carry from below: two bits, so a half adder will do.",
+            ],
+            [
+                "Adding 1 to bit 0 just flips it, and it carries when A0 was 1.",
+                "There's no constant 1 to wire in, and you don't need one: the new bit 0 is NOT A0, and A0 itself is the carry into bit 1.",
+                "C is the carry out of the top bit: 15 + 1 wraps to 0 with C = 1.",
+            ],
+            [
+                Q("A = 7 (0111). What is A + 1?", ["1000", "0110", "1111"], 0,
+                    "0111 + 1: every 1 turns into 0 and carries, until the 0 in bit 3 takes it. 8 = 1000."),
+                Q("When does bit 2 of the result change?", ["Always", "When A1 and A0 are both 1", "When A2 is 1"], 1,
+                    "The carry reaches bit 2 only when both bits below it are 1."),
+            ],
+            Reference: "HALF ADD"),
+
+        ["a-sub"] = new("Subtracting by adding",
+            [
+                "Computers don't need a separate subtracting circuit. With 4 bits, numbers wrap around: 15 + 1 is 0. So subtracting 1 is the same as adding 15, and subtracting B is the same as adding 16 − B.",
+                "16 − B is easy to make: flip every bit of B (that gives 15 − B) and add 1. This trick is called two's complement, and it's how practically every processor subtracts.",
+                "So A − B = A + NOT B + 1. Your ADD4 already has a carry input for the + 1.",
+            ],
+            [
+                "XOR with SUB flips each bit of B only when SUB is 1, and passes it through unchanged when SUB is 0.",
+                "Feed SUB into the adder's CIN too: that's the + 1 when subtracting, and + 0 when adding.",
+            ],
+            [
+                Q("How do you get 16 − 5 from 5 (0101)?", ["Flip its bits and add 1", "Shift it left", "Add 5 again"], 0,
+                    "Flipped, 0101 is 1010 = 10. Add 1 and you have 11 = 16 − 5."),
+                Q("SUB = 1, A = 3, B = 5. What is S?", ["2", "14", "8"], 1,
+                    "3 − 5 = −2, which wraps around to 16 − 2 = 14."),
+            ],
+            Reference: "XOR"),
+
+        ["a-zero"] = new("Is it zero?",
+            [
+                "After a calculation, a program often needs to know whether the result was 0. Did the countdown run out? Were the two numbers equal (is A − B zero)?",
+                "Processors keep the answer in a one-bit zero flag. Your processor will use it to decide whether to jump.",
+            ],
+            [
+                "A is 0 when no bit is 1. OR tells you if any bit is 1.",
+                "Three gates and a NOT do it, or fewer if you pick your gates well.",
+            ],
+            [
+                Q("Which A gives Z = 1?", ["0000", "1111", "1000"], 0,
+                    "Only 0000 is zero."),
+                Q("A − B gives Z = 1. What do you know?", ["A is bigger", "A and B are equal", "B is zero"], 1,
+                    "The difference is zero only when the two numbers are the same."),
+            ]),
+
+        // ---------- ALU ----------
+        ["u-mux4"] = new("Choosing a whole number",
+            [
+                "A processor is full of choices: keep the adder's result or the AND result? Count up or jump? Each choice is a selector, a MUX, and for 4-bit numbers you need four of them working together.",
+                "All four share the same SEL, so the whole number switches at once.",
+            ],
+            [
+                "MUX picks A when SEL is 0 and B when SEL is 1. Use one per bit.",
+                "Wire SEL to all four MUXes. Ctrl + drop keeps the wire for more pins.",
+            ],
+            [
+                Q("SEL = 1, A = 3, B = 12. What is O?", ["3", "12", "15"], 1,
+                    "SEL = 1 picks B."),
+                Q("How many MUX parts does an 8-bit selector need?", ["1", "4", "8"], 2,
+                    "One for each bit."),
+            ],
+            Reference: "MUX"),
+
+        ["u-alu"] = new("The arithmetic logic unit",
+            [
+                "Every processor has an ALU: one unit that can do several different sums and logic operations, picked by a few control bits. Ours knows four, chosen by F1 F0.",
+                "There's no cleverness in picking one: the ALU works out every answer at the same time and then selects the one F asks for. Hardware is cheap, and it's faster than deciding first.",
+                "AND and OR work bit by bit: R0 = A0 AND B0, R1 = A1 AND B1, and so on.",
+            ],
+            [
+                "ADDSUB4 covers both 00 and 01: F0 is exactly its SUB input.",
+                "F1 chooses between arithmetic (0) and logic (1). F0 chooses between AND and OR within the logic.",
+                "C is 0 for the logic operations. Z comes from the final result, so it goes after the selectors.",
+            ],
+            [
+                Q("F1 F0 = 10, A = 6 (0110), B = 3 (0011). What is R?", ["9", "2", "7"], 1,
+                    "AND bit by bit: 0110 AND 0011 = 0010 = 2."),
+                Q("Which F gives Z = 1 for A = 5, B = 5?", ["00 (add)", "01 (subtract)", "11 (OR)"], 1,
+                    "5 − 5 = 0."),
+            ]),
+
+        // ---------- Registers ----------
+        ["r-reg4"] = new("A whole number that stays",
+            [
+                "The values in a processor have to live somewhere between instructions. A register is a row of memory cells that hold one number together.",
+                "Like HOLD, a register only takes a new value when told to. Otherwise it keeps what it has, tick after tick.",
+            ],
+            [
+                "Four HOLDs side by side, all listening to the same LOAD.",
+                "Run the clock with Step and watch Q change only on ticks where LOAD is 1.",
+            ],
+            [
+                Q("Q is 9. On the next tick LOAD = 0 and D = 4. What is Q after the tick?", ["9", "4", "0"], 0,
+                    "With LOAD at 0, the register keeps its value."),
+                Q("How many bits of memory does REG4 hold?", ["1", "4", "16"], 1,
+                    "One bit per memory cell, four cells."),
+            ]),
+
+        ["r-pc"] = new("Where am I in the program?",
+            [
+                "A program is a list of instructions stored at addresses 0, 1, 2 and so on. The program counter, PC, holds the address of the instruction running now.",
+                "Normally PC just counts up, so instructions run one after another. A jump instruction loads a new address into it, so the program can loop or skip ahead.",
+            ],
+            [
+                "The register's output goes through INC4 and back into its input: that's the counting.",
+                "MUX4 decides what goes back in: the incremented value, or A when JUMP is 1.",
+                "Plain REGs store every tick, so you don't need a LOAD here.",
+            ],
+            [
+                Q("PC = 6 and JUMP = 0. What is PC on the next tick?", ["0", "6", "7"], 2,
+                    "Without a jump it counts up by one."),
+                Q("PC = 15 and JUMP = 0. What is PC on the next tick?", ["16", "0", "15"], 1,
+                    "Four bits can't hold 16, so it wraps around to 0."),
+            ]),
+
+        ["r-acc"] = new("A running total",
+            [
+                "Simple processors keep their working value in one special register, the accumulator. Every calculation takes the accumulator and one more number, and puts the result back into the accumulator.",
+                "That's a loop: the register feeds the ALU, and the ALU feeds the register. It's allowed because the register only changes on the clock tick.",
+            ],
+            [
+                "REG4 holds ACC. Its output goes to the ALU's A and to the outputs.",
+                "N goes to the ALU's B, and WRITE to the register's LOAD.",
+            ],
+            [
+                Q("ACC = 5. F1 F0 = 00, N = 4, WRITE = 1. What is ACC after the tick?", ["4", "9", "5"], 1,
+                    "Add: 5 + 4 = 9."),
+                Q("ACC = 5. F1 F0 = 01, N = 4, WRITE = 0. What is ACC after the tick?", ["1", "5", "9"], 1,
+                    "WRITE is 0, so nothing is stored."),
+            ]),
+
+        // ---------- Processor ----------
+        ["p-decode"] = new("Reading an instruction",
+            [
+                "A processor reads its program as numbers. Each instruction here is 7 bits: a 3-bit opcode that says what to do, and a 4-bit number N to do it with. LDI 5, \"load 5\", is opcode 1 with N = 5.",
+                "The decoder turns the opcode into control lines, the wires that switch the rest of the processor: should the accumulator change? Should the ALU add or subtract? Should we jump?",
+                "Good instruction sets are numbered to make decoding cheap. Here the ALU's F bits are just bits of the opcode.",
+            ],
+            [
+                "WRITE is 1 for opcodes 1 to 5. PASS only for LDI (1).",
+                "F0 is OP0 and F1 is OP2, for every opcode.",
+                "JUMP is 1 for JMP (6), and for JZ (7) only when Z is 1.",
+            ],
+            [
+                Q("Which opcode is SUB?", ["2", "3", "5"], 1,
+                    "0 NOP, 1 LDI, 2 ADD, 3 SUB."),
+                Q("OP = 7 (JZ) and Z = 0. What is JUMP?", ["0", "1"], 0,
+                    "JZ only jumps when the accumulator is zero."),
+            ]),
+
+        ["p-cpu"] = new("A processor that runs a program",
+            [
+                "This is it: a whole processor. Each tick it fetches the instruction at address PC, decodes it, executes it, and moves PC on. Fetch, decode, execute: every CPU ever made works this way, just faster and wider.",
+                "The test plays a real program into your processor from program memory. It uses every instruction, including a loop with a conditional jump.",
+                "If your processor goes wrong, the program goes off the rails: PC or ACC won't match on the next tick.",
+            ],
+            [
+                "Start with the accumulator lesson's wiring, then add DECODE to drive the ALU and WRITE.",
+                "LDI loads N directly: put a MUX4 in front of the register, picking N when PASS is 1.",
+                "N is also the jump address: wire it to the program counter's A. Z comes from ZERO4 on ACC.",
+            ],
+            [
+                Q("The program runs LDI 5, then ADD 3. What is ACC after both?", ["3", "5", "8"], 2,
+                    "Load 5, then add 3."),
+                Q("PC = 8, the instruction is JZ 11, and ACC = 0. What is PC next?", ["9", "11", "0"], 1,
+                    "ACC is zero, so JZ jumps to 11."),
+            ]),
     };
 }

@@ -116,6 +116,9 @@ public static class Library
         return v;
     }
 
+    /// <summary>Programming jobs run on the CPU core, so they show its terminals.</summary>
+    static readonly string[] CoreInputs = ["OP0", "OP1", "OP2", "N"], CoreOutputs = ["PC", "ACC"];
+
     /// <summary>Pin names for a number: Pins("A", 4) is A0, A1, A2, A3 (A0 is the low bit).</summary>
     static string[] Pins(string name, int count) => Enumerable.Range(0, count).Select(b => name + b).ToArray();
 
@@ -508,6 +511,34 @@ public static class Library
             Sequence = Seq(["1101100011101000", "0000110110010111"], (i, s) =>
                 ([s == 3, s == 0], i[0] && !i[1] ? Math.Min(s + 1, 3) : i[1] && !i[0] ? Math.Max(s - 1, 0) : s)),
             Description = "Bitsy is going into production! One last job before the first hundred roll off the line.\n\nBitsy carries up to 3 parcels. Keep count: LOAD adds one and DROP takes one away. The count can't go above 3 or below 0, and if both happen on the same tick it stays the same. Light FULL at 3 parcels and EMPTY at 0. The count starts at 0." },
+
+        // Bitsy Robotics, a year later: the robot gets a brain. These jobs are programs for the processor the
+        // player built in the CPU core lesson; ACC drives Bitsy's status lights.
+        new() { Id = "bp-hello", Kind = LevelKind.Contract, Story = true, Title = "Hello, brain",
+            Client = "Bitsy Robotics", Contact = "Juno Reyes, founder", Payout = 600, MinCredits = 1400, Requires = ["bitsy-parcels", Programs.CoreLevel],
+            Inputs = CoreInputs, InputWidths = [1, 1, 1, 4], Outputs = CoreOutputs, OutputWidths = [4, 4],
+            Program = new([0, 5, 9], []),
+            Description = "It's been a year. Bitsy sells, but every new trick means a new board, and we're out of room. Then we saw your processor: one board, and the behaviour lives in a program. Let's try it.\n\nBitsy's status light shows ACC. As a first test, make it show 5, then 9, and stay on 9.\n\nWrite one instruction per line, like LDI 5. Line 0 runs first, then line 1 and so on; after line 15 the processor wraps round to line 0. To stop, end with a JMP to its own line." },
+        new() { Id = "bp-countdown", Kind = LevelKind.Contract, Story = true, Title = "Countdown",
+            Client = "Bitsy Robotics", Contact = "Juno Reyes, founder", Payout = 750, MinCredits = 1400, Requires = ["bp-hello"],
+            Inputs = CoreInputs, InputWidths = [1, 1, 1, 4], Outputs = CoreOutputs, OutputWidths = [4, 4],
+            Program = new([0, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], []),
+            Description = "It works! Now something a board can't easily do: Bitsy counts down before it sets off, so people can step aside.\n\nCount ACC down from 9 to 0, then stop at 0.\n\nHint: a loop. SUB 1, then jump back, until JZ sees zero. A JMP to its own line stops the program." },
+        new() { Id = "bp-blink", Kind = LevelKind.Contract, Story = true, Title = "Hazard lights",
+            Client = "Bitsy Robotics", Contact = "Juno Reyes, founder", Payout = 800, MinCredits = 1400, Requires = ["bp-countdown"],
+            Inputs = CoreInputs, InputWidths = [1, 1, 1, 4], Outputs = CoreOutputs, OutputWidths = [4, 4],
+            Program = new([0], [15, 0]),
+            Description = "When Bitsy is stuck, its lights should flash: all on (15), all off (0), on, off, for as long as it runs.\n\nA program that never ends is fine here. It's what most programs in machines do." },
+        new() { Id = "bp-odometer", Kind = LevelKind.Contract, Story = true, Title = "Odometer",
+            Client = "Bitsy Robotics", Contact = "Juno Reyes, founder", Payout = 900, MinCredits = 1400, Requires = ["bp-blink"],
+            Inputs = CoreInputs, InputWidths = [1, 1, 1, 4], Outputs = CoreOutputs, OutputWidths = [4, 4],
+            Program = new([], [0, 2, 4, 6, 8, 10, 12, 14]),
+            Description = "The wheel sensor ticks every 10 cm, and the display counts in twos: 0, 2, 4 up to 14, then back to 0 and on again.\n\nYou'll be surprised how short this can be. What happens when you add 2 to 14 on 4 bits?" },
+        new() { Id = "bp-patrol", Kind = LevelKind.Contract, Story = true, Finale = true, Title = "Patrol lights",
+            Client = "Bitsy Robotics", Contact = "Juno Reyes, founder", Payout = 2000, MinCredits = 1400, Requires = ["bp-odometer"],
+            Inputs = CoreInputs, InputWidths = [1, 1, 1, 4], Outputs = CoreOutputs, OutputWidths = [4, 4],
+            Program = new([0], [1, 2, 4, 8, 4, 2]),
+            Description = "The last piece before Bitsy 2 ships with your processor inside: the light bar. One light runs from end to end and back, like a scanner: 1, 2, 4, 8, 4, 2, then 1 again, forever.\n\nThe four lights are the four bits of ACC." },
 
         new() { Id = "sandbox", Kind = LevelKind.Sandbox, Title = "Sandbox",
             Inputs = ["IN0", "IN1", "IN2", "IN3"], Outputs = ["OUT0", "OUT1", "OUT2", "OUT3"],

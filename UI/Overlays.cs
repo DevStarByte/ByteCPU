@@ -849,7 +849,7 @@ public static class Overlays
                 Children =
                 {
                     Line("Fee (paid up front)", $"{r.Level.Payout} cr", Tokens.TextPrimary),
-                    Line(Loc.F("Parts ({0})", r.Parts), $"-{r.Cost} cr", Tokens.TextSecondary),
+                    Line(r.Level.IsProgram ? Loc.F("Program ({0} instructions)", r.Parts) : Loc.F("Parts ({0})", r.Parts), $"-{r.Cost} cr", Tokens.TextSecondary),
                     rule,
                     Line("Profit", $"{r.Profit} cr", r.Profit < 0 ? Tokens.Danger : Tokens.Accent, bold: true),
                 },

@@ -152,5 +152,11 @@ static partial class De_
         ["Finish the Registers chapter."] = "Schließe das Kapitel „Register“ ab.",
         ["It's alive!"] = "Es lebt!",
         ["Run a program on the processor you built."] = "Lass ein Programm auf dem Prozessor laufen, den du gebaut hast.",
+
+        // ---------- Programming jobs ----------
+        ["Hello, world"] = "Hallo, Welt",
+        ["Tight loop"] = "Enge Schleife",
+        ["Deliver your first program."] = "Liefere dein erstes Programm ab.",
+        ["Deliver the odometer in 2 instructions."] = "Liefere den Kilometerzähler mit 2 Befehlen ab.",
     };
 }

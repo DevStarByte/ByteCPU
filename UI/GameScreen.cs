@@ -122,6 +122,18 @@ public sealed class GameScreen : UserControl
     readonly TextBlock tableMeta = Meta("");
     readonly TruthTable table = new();
 
+    // Programming jobs: the parts bar gives way to a program editor, and the board shows the player's CPU core.
+    Border partsStrip = new();
+    readonly CyberPanel programPanel = new() { Cut = 10 };
+    readonly TextBlock programMeta = Meta("");
+    readonly TextBox programBox = new()
+    {
+        AcceptsReturn = true, FontFamily = Tokens.Mono, FontSize = 14, MinHeight = 200,
+        TextWrapping = TextWrapping.NoWrap, Watermark = "LDI 5",
+    };
+    readonly TextBlock programWanted = new() { TextWrapping = TextWrapping.Wrap, FontFamily = Tokens.Mono, FontSize = 12 };
+    readonly DispatcherTimer programSave = new() { Interval = TimeSpan.FromMilliseconds(600) };
+
     // Test results stay hidden until a run reveals them, row by row.
     int revealed;
     bool running;
@@ -803,17 +815,24 @@ public sealed class GameScreen : UserControl
         return b;
     }
 
-    static Control Readout(string icon, string label, TextBlock value) => new StackPanel
+    static Control Readout(string icon, string label, TextBlock value, TextBlock? labelBlock = null)
     {
-        Orientation = Orientation.Horizontal,
-        VerticalAlignment = VerticalAlignment.Center,
-        Children =
+        var l = labelBlock ?? Meta(label);
+        return new StackPanel
         {
-            new Icon { Kind = icon, Size = 12, Foreground = Tokens.TextMuted, Margin = new Thickness(0, 0, 6, 0) },
-            WithMargin(Meta(label), new Thickness(0, 0, 6, 0)),
-            value,
-        },
-    };
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new Icon { Kind = icon, Size = 12, Foreground = Tokens.TextMuted, Margin = new Thickness(0, 0, 6, 0) },
+                WithMargin(l, new Thickness(0, 0, 6, 0)),
+                value,
+            },
+        };
+    }
+
+    /// <summary>"Parts" on a board, "Lines" on a programming job.</summary>
+    readonly TextBlock partsLabel = Meta(Loc.T("Parts"));
 
     static Control VSep()
     {
@@ -919,7 +938,7 @@ public sealed class GameScreen : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                Readout("boxes", Loc.T("Parts"), readParts),
+                Readout("boxes", "", readParts, partsLabel),
                 (costReadout = new StackPanel { Orientation = Orientation.Horizontal, Children = { VSep(), Readout("banknote", Loc.T("Cost"), readCost) } }),
                 VSep(),
                 Readout("activity", Loc.T("Passing"), readPass),
@@ -936,7 +955,7 @@ public sealed class GameScreen : UserControl
             Child = Row(crumbs, readouts),
         };
 
-        var strip = new Border
+        var strip = partsStrip = new Border
         {
             BorderBrush = Tokens.BorderSubtle,
             BorderThickness = new Thickness(0, 0, 0, 1),
@@ -1011,6 +1030,50 @@ public sealed class GameScreen : UserControl
             Children = { PanelHeader(Loc.T("Timing"), waveMeta), WithMargin(wave, new Thickness(6, 10, 10, 12)) },
         };
 
+        var reference = new TextBlock
+        {
+            FontFamily = Tokens.Mono, FontSize = 11.5, Foreground = Tokens.TextMuted, LineHeight = 17,
+            Text = string.Join("\n", new[]
+            {
+                "NOP    " + Loc.T("do nothing"), "LDI n  ACC = n", "ADD n  ACC = ACC + n", "SUB n  ACC = ACC − n",
+                "AND n  ACC = ACC AND n", "OR n   ACC = ACC OR n", "JMP n  " + Loc.T("jump to line n"), "JZ n   " + Loc.T("jump to line n if ACC is 0"),
+            }),
+        };
+        var wantedLabel = new TextBlock { Text = Loc.T("ACC has to go through"), FontSize = 12 };
+        wantedLabel.Classes.Add("muted");
+        programPanel.Child = new StackPanel
+        {
+            Children =
+            {
+                PanelHeader(Loc.T("Program"), programMeta),
+                WithMargin(new StackPanel
+                {
+                    Spacing = 10,
+                    Children =
+                    {
+                        new StackPanel { Spacing = 3, Children = { wantedLabel, programWanted } },
+                        programBox,
+                        reference,
+                    },
+                }, new Thickness(14, 10, 14, 14)),
+            },
+        };
+        programBox.TextChanged += (_, _) =>
+        {
+            if (!current.IsProgram) return;
+            resultPanel.IsVisible = false;
+            UpdateProgramMeta();
+            programSave.Stop();
+            programSave.Start();
+        };
+        programSave.Tick += (_, _) =>
+        {
+            programSave.Stop();
+            if (!current.IsProgram) return;
+            save.Programs[current.Id] = programBox.Text ?? "";
+            save.Save();
+        };
+
         speedButton.Classes.Add("ghost");
         speedButton.Click += (_, _) =>
         {
@@ -1048,6 +1111,7 @@ public sealed class GameScreen : UserControl
                         desc,
                         chips,
                         buttons,
+                        programPanel,
                         resultPanel,
                         screenPanel,
                         tablePanel,
@@ -1065,24 +1129,34 @@ public sealed class GameScreen : UserControl
         CancelRun();
         current = level;
         failedRun = false;
-        if (!save.Circuits.TryGetValue(level.Id, out var circuit) || !Library.IsValid(circuit, level))
+        partsStrip.IsVisible = !level.IsProgram;
+        partsLabel.Text = level.IsProgram ? Loc.T("Lines") : Loc.T("Parts");
+        programPanel.IsVisible = level.IsProgram;
+        canvas.ViewOnly = level.IsProgram;
+        canvas.Locked = level.IsProgram;
+        var available = new List<string>();
+        if (level.IsProgram) LoadProgram();
+        else
         {
-            // Editing a saved chip with no draft yet: start from the board it was saved from.
-            var chip = save.CustomChips.FirstOrDefault(c => level.Kind == LevelKind.Workshop && c.Name == level.Title);
-            circuit = chip is not null && Library.IsValid(chip.Source, level)
-                ? System.Text.Json.JsonSerializer.Deserialize<CircuitData>(System.Text.Json.JsonSerializer.Serialize(chip.Source))!
-                : Library.NewCircuit(level);
-            save.Circuits[level.Id] = circuit;
+            if (!save.Circuits.TryGetValue(level.Id, out var circuit) || !Library.IsValid(circuit, level))
+            {
+                // Editing a saved chip with no draft yet: start from the board it was saved from.
+                var chip = save.CustomChips.FirstOrDefault(c => level.Kind == LevelKind.Workshop && c.Name == level.Title);
+                circuit = chip is not null && Library.IsValid(chip.Source, level)
+                    ? System.Text.Json.JsonSerializer.Deserialize<CircuitData>(System.Text.Json.JsonSerializer.Serialize(chip.Source))!
+                    : Library.NewCircuit(level);
+                save.Circuits[level.Id] = circuit;
+            }
+
+            // Drop parts that are not available here (e.g. after a save from an older version, or a deleted chip).
+            available = Library.Available(level, save.Completed);
+            available.AddRange(Workshop.AvailableFor(save, level));
+            foreach (var n in circuit.Nodes.Where(n => !n.IsIO && !available.Contains(n.Type)).ToList())
+                circuit.Remove(n);
+
+            canvas.AvailableParts = available;
+            canvas.Load(level, circuit);
         }
-
-        // Drop parts that are not available here (e.g. after a save from an older version, or a deleted chip).
-        var available = Library.Available(level, save.Completed);
-        available.AddRange(Workshop.AvailableFor(save, level));
-        foreach (var n in circuit.Nodes.Where(n => !n.IsIO && !available.Contains(n.Type)).ToList())
-            circuit.Remove(n);
-
-        canvas.AvailableParts = available;
-        canvas.Load(level, circuit);
 
         var lessons = Career.Lessons.ToList();
         levelMeta.Text = level.Kind switch
@@ -1135,6 +1209,8 @@ public sealed class GameScreen : UserControl
         chipsButton.IsVisible = workshop;
         screenPanel.IsVisible = level.Screen;
         tablePanel.IsVisible = !level.Screen && (level.Spec is not null || workshop || level.IsSandbox);
+        wavePanel.IsVisible = level.IsSequential || level.IsProgram;
+        clearButton.IsVisible = !level.IsProgram;
 
         BuildNav();
         BuildParts(available);
@@ -1417,7 +1493,7 @@ public sealed class GameScreen : UserControl
     void RefreshLive()
     {
         readParts.Text = canvas.Circuit.PartCount.ToString();
-        costReadout.IsVisible = current.Kind is LevelKind.Contract or LevelKind.Workshop;
+        costReadout.IsVisible = current.Kind is LevelKind.Contract or LevelKind.Workshop && !current.IsProgram;
         if (current.Kind == LevelKind.Contract)
         {
             int cost = Career.Cost(canvas.Circuit);
@@ -1454,7 +1530,8 @@ public sealed class GameScreen : UserControl
             revealed = 0;
             seqGot = null;
         }
-        if (current.IsSequential) ApplySequenceReveal();
+        if (current.IsProgram) UpdateProgramMeta();
+        else if (current.IsSequential) ApplySequenceReveal();
         else ApplyReveal(Evaluate());
     }
 
@@ -1523,7 +1600,7 @@ public sealed class GameScreen : UserControl
     void SetRunning(bool on)
     {
         running = on;
-        canvas.Locked = on;
+        canvas.Locked = on || current.IsProgram;
         runButton.IsEnabled = !on;
         sweepButton.IsEnabled = !on;
         clearButton.IsEnabled = !on;
@@ -1605,9 +1682,121 @@ public sealed class GameScreen : UserControl
             string.Join("\n", lines));
     }
 
+    /// <summary>
+    /// A programming job: the board shows the player's CPU core from the tutorial (read-only), and the editor
+    /// gets the program written for this job so far.
+    /// </summary>
+    void LoadProgram()
+    {
+        var core = Career.ById(Programs.CoreLevel);
+        var board = save.Circuits.TryGetValue(core.Id, out var built) && Library.IsValid(built, core)
+            ? System.Text.Json.JsonSerializer.Deserialize<CircuitData>(System.Text.Json.JsonSerializer.Serialize(built))!
+            : Library.NewCircuit(core);
+        canvas.AvailableParts = [];
+        canvas.Load(core, board);
+        programBox.Text = save.Programs.TryGetValue(current.Id, out var text) ? text : "";
+        var job = current.Program!;
+        var shown = Programs.Wanted(job, job.Intro.Length + 2 * job.Cycle.Length);
+        programWanted.Text = string.Join(" → ", shown) + (job.Repeats ? " → …" + Loc.T(" (repeating)") : Loc.T(", then stay"));
+        UpdateProgramMeta();
+    }
+
+    void UpdateProgramMeta()
+    {
+        var (_, error) = Programs.Assemble(programBox.Text ?? "");
+        int length = Programs.Length(programBox.Text ?? "");
+        programMeta.Text = error is not null ? Loc.T("can't read it yet") : Loc.F("{0} of {1} lines", length, Programs.Size);
+        readParts.Text = length.ToString();
+        readPass.Text = Loc.T("not run");
+        readBest.Text = save.Best.TryGetValue(current.Id, out var best) ? best.ToString() : Loc.T("none");
+    }
+
+    /// <summary>
+    /// Runs the program on the player's CPU core: tick by tick, the board fetches the instruction at its PC,
+    /// and the timing diagram fills in. The job passes when ACC goes through the wanted values.
+    /// </summary>
+    async void RunProgram()
+    {
+        var job = current.Program!;
+        var text = programBox.Text ?? "";
+        save.Programs[current.Id] = text;
+        save.Save();
+        var (rom, error) = Programs.Assemble(text);
+        if (error is not null)
+        {
+            Sound.Play(Sfx.Fail);
+            ShowResult(false, Loc.T("Can't read the program"), error.Error!);
+            return;
+        }
+        int id = ++runId;
+        var core = canvas.Level;
+        var run = Programs.RunOn(canvas.Circuit, core, rom, job.Ticks);
+        var reference = Programs.Reference(rom, job.Ticks);
+        int Step() => save.Settings.RunSpeed switch { 1 => 25, 2 => 0, 3 => 160, _ => 70 };
+
+        StopClock();
+        SetRunning(true);
+        testsStarted = true;
+        nextButton.IsVisible = false;
+        ShowResult(true, Loc.T("Running your program"), Loc.F("Your processor runs it for {0} ticks, fetching the instruction at PC on every tick.", job.Ticks));
+        canvas.ResetState();
+        wave.Set(core, run.Inputs, run.Outputs, run.Outputs);
+        for (int t = 0; t < job.Ticks; t++)
+        {
+            canvas.SetInputs(run.Inputs[t]);
+            int delay = Step();
+            if (delay > 0)
+            {
+                wave.Revealed = t + 1;
+                wave.LiveTick = t;
+                waveMeta.Text = Loc.F("tick {0}: PC {1}, ACC {2}", t, run.Pc[t], run.Acc[t]);
+                Sound.Play(Sfx.CasePass, 25);
+                await Task.Delay(delay);
+                if (id != runId) return;
+            }
+            canvas.Tick();
+        }
+        wave.Revealed = job.Ticks;
+        wave.LiveTick = -1;
+        waveMeta.Text = Loc.F("{0} ticks", job.Ticks);
+        SetRunning(false);
+
+        var got = Programs.Collapse(run.Acc);
+        bool pass = !run.Cycle && Programs.Passes(job, run.Acc);
+        int bug = Enumerable.Range(0, job.Ticks).FirstOrDefault(t => run.Pc[t] != reference.Pc[t] || run.Acc[t] != reference.Acc[t], -1);
+        readPass.Text = pass ? Loc.T("pass") : Loc.T("fail");
+        Deliver(pass, run.Cycle, Loc.F("ACC went through all {0} values", Math.Min(got.Count, 99)), () => { }, () =>
+        {
+            if (bug >= 0)
+            {
+                // The program may be fine; the processor didn't do what the instructions say.
+                ShowResult(false, Loc.T("Your processor went wrong"),
+                    Loc.T("On this tick your CPU core did something the instruction set doesn't say. Fix it in the CPU core lesson; its tests don't try every case."),
+                    Loc.F("tick {0}: PC {1}, ACC {2}\nwanted  PC {3}, ACC {4}\nyours   PC {5}, ACC {6}", bug,
+                        run.Pc[Math.Max(0, bug - 1)], run.Acc[Math.Max(0, bug - 1)], reference.Pc[bug], reference.Acc[bug], run.Pc[bug], run.Acc[bug]));
+                return;
+            }
+            int at = Programs.FirstMismatch(job, run.Acc);
+            var want = Programs.Wanted(job, Math.Max(at + 1, job.Intro.Length + (job.Repeats ? 2 * job.Cycle.Length : 0)));
+            string Show(IEnumerable<int> v) => string.Join(" ", v.Take(Math.Max(at + 2, 8)));
+            ShowResult(false, Loc.T("Not quite"),
+                job.Repeats && at >= got.Count
+                    ? Loc.T("ACC doesn't go round the pattern twice within the ticks. Make the loop shorter, or check that it jumps back.")
+                    : at >= got.Count
+                        ? Loc.T("ACC stops too early: some values are still missing.")
+                        : Loc.F("ACC goes wrong at value {0} of the list.", at + 1),
+                Loc.F("wanted  {0}\nyours   {1}", Show(want), Show(got)));
+        });
+    }
+
     async void RunTests()
     {
         if (!current.HasTests || running) return;
+        if (current.IsProgram)
+        {
+            RunProgram();
+            return;
+        }
         if (current.IsSequential)
         {
             RunSequence();
@@ -1760,7 +1949,8 @@ public sealed class GameScreen : UserControl
     /// </summary>
     void Deliver(bool allPass, bool cycle, string passHeading, Action restore, Action showFailure)
     {
-        int cost = Career.Cost(canvas.Circuit);
+        // A program is paid for by the instructions it uses, not parts: it costs nothing to run.
+        int cost = current.IsProgram ? 0 : Career.Cost(canvas.Circuit);
         Sound.Play(allPass ? Sfx.Pass : Sfx.Fail);
 
         if (allPass)
@@ -1774,16 +1964,20 @@ public sealed class GameScreen : UserControl
                 save.Earnings[current.Id] = profit;
             // Fill free board slots: after the last lesson this opens the board, after a delivery it replaces the job.
             Career.RefillBoard(save);
-            int used = canvas.Circuit.PartCount;
+            int used = current.IsProgram ? Programs.Length(programBox.Text ?? "") : canvas.Circuit.PartCount;
             bool beatOwnBest = save.Best.TryGetValue(current.Id, out var best) && used < best;
             if (!save.Best.ContainsKey(current.Id) || beatOwnBest) save.Best[current.Id] = used;
-            var parts = canvas.Circuit.Nodes.Where(n => !n.IsIO).ToList();
+            var parts = current.IsProgram ? [] : canvas.Circuit.Nodes.Where(n => !n.IsIO).ToList();
             bool nandOnly = parts.All(n => n.Type == "NAND");
-            if (Achievements.IsPureNand(canvas.Circuit, current)) save.NandOnly.Add(current.Id);
+            if (!current.IsProgram && Achievements.IsPureNand(canvas.Circuit, current)) save.NandOnly.Add(current.Id);
             save.Save();
 
             string body = current.Unlocks is { } u
                 ? Loc.F("{0} is now in your parts. Built with {1} parts.", u, used)
+                : current.IsProgram
+                    ? current.Finale
+                        ? Loc.F("Your program, running on a processor you built from a single NAND gate. {0} instructions.", used)
+                        : Loc.F("Done in {0} instructions.", used)
                 : current.Finale
                     ? Loc.F("A program running on a processor you built from a single NAND gate. Built with {0} parts.", used)
                     : Loc.F("Built with {0} parts.", used);
@@ -1800,7 +1994,7 @@ public sealed class GameScreen : UserControl
             {
                 if (!failedRun) Achievements.Unlock(save, "first-try");
                 if (DateTime.Now.Hour < 5) Achievements.Unlock(save, "night-shift");
-                if (cost * 10 <= current.Payout) Achievements.Unlock(save, "under-budget");
+                if (!current.IsProgram && cost * 10 <= current.Payout) Achievements.Unlock(save, "under-budget");
                 if (previousProfit is { } before && profit > before) Achievements.Unlock(save, "back-for-more");
                 if (parts.Count > 0 && nandOnly) Achievements.Unlock(save, "pure-nand");
             }

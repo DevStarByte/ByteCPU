@@ -15,10 +15,11 @@ Built with C#, .NET 11 and [Avalonia](https://avaloniaui.net).
 - **Chip workshop.** Design your own parts: name a chip, choose its pins, build what's inside and save it. Custom chips appear in your parts bar for contracts and the sandbox, cost what their insides cost, can be built from other custom chips, and can hold up to 6 bits of memory.
 - **Look inside.** Double-click any part to open the board it was built from: your lesson or contract build, your own chip, or a NAND flip-flop for REG. Next to it are your results for that build: its truth table or timing diagram, how many parts you used and whether it was NAND only.
 - **Debugger.** In the sandbox and the chip workshop, press Debug (or F10) to step through your circuit: the signal moves one layer of parts per step, parts it hasn't reached yet are greyed out, and the ones it just reached are outlined. On boards with memory, stepping past the end ticks the clock. Run all inputs plays every input combination through the board like a test run, fills in the truth table row by row and sums up what each output did, with no pass or fail.
-- **Achievements.** 32 local achievements for progress, frugal or clever builds and using the tools, a couple of them secret.
+- **Achievements.** 34 local achievements for progress, frugal or clever builds and using the tools, a couple of them secret.
 - **Ranks.** Profits raise your rank from Apprentice to Chip architect, and higher ranks unlock bigger clients.
 - **Your company.** When the contract board opens you found your own company: clients hire it by name, and you can rename it in Settings.
-- **Bitsy Robotics.** A storyline that starts right after the tutorial: a two-person garage startup hires you to wire up their parcel robot, from bumpers and line following to brakes, bump memory and a parcel counter, until it goes into production.
+- **Bitsy Robotics.** A storyline that starts right after the tutorial: a two-person garage startup hires you to wire up their parcel robot, from bumpers and line following to brakes, bump memory and a parcel counter, until it goes into production. A year later they come back: Bitsy 2 runs on the processor you built.
+- **Programming.** Bitsy's second act is programming jobs. You write short programs (LDI, ADD, SUB, AND, OR, JMP, JZ) in a program editor, and they run tick by tick on your own CPU core from the tutorial: a countdown, hazard lights, an odometer and a scanner light bar. The fewer instructions, the better; if your processor has a bug, the program shows it.
 
 Test results only appear once you run the tests. The run plays every input combination through your board while signals flow along the wires.
 

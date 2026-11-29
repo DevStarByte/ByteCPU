@@ -181,6 +181,12 @@ public sealed class Level
     /// bit, as in <see cref="Evaluator.Row(long, int)"/>). Null tests every combination.
     /// </summary>
     public long[]? Cases { get; init; }
+    /// <summary>
+    /// Programming jobs: instead of building a board, the player writes a program for the processor they
+    /// built in the CPU core lesson, and ACC has to go through these values.
+    /// </summary>
+    public ProgramJob? Program { get; init; }
+    public bool IsProgram => Program is not null;
     /// <summary>Lessons: "Basics" (the tutorial that opens the contract board) or a later chapter.</summary>
     public string Chapter { get; init; } = "Basics";
 
@@ -196,7 +202,7 @@ public sealed class Level
     public bool HasBuses => InputWidths?.Any(w => w > 1) == true || OutputWidths?.Any(w => w > 1) == true;
     /// <summary>Shader levels: inputs beyond X0..Y2 are the frame number, so 9 inputs make 8 frames.</summary>
     public int Frames => Screen ? 1 << Math.Max(0, InputBits - 6) : 1;
-    public bool HasTests => Spec is not null || Sequence is not null;
+    public bool HasTests => Spec is not null || Sequence is not null || Program is not null;
     /// <summary>Tested on a chosen list of cases rather than every input combination.</summary>
     public bool IsSampled => Cases is not null;
 

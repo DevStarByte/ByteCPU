@@ -90,6 +90,12 @@ public sealed class MainWindow : Window
 
         game.PauseRequested += ShowPause;
         game.PartOpened += type => ShowInside([type]);
+        // A lesson opened for the first time starts with its guide; the board button opens it again.
+        game.LessonOpened += level =>
+        {
+            if (!save.GuidesDone.Contains(level.Id) && !save.Completed.Contains(level.Id)) ShowGuide(level, required: true);
+        };
+        game.GuideRequested += () => ShowGuide(game.Current, required: false);
         game.ControlsRequested += ShowControls;
         game.WorkshopRequested += () => ShowCareer(CareerScreen.Mode.Workshop);
         game.Passed += r => DispatcherTimer.RunOnce(() => ShowLevelComplete(r), TimeSpan.FromMilliseconds(650));
@@ -132,6 +138,18 @@ public sealed class MainWindow : Window
             case "settings": ShowSettings(); break;
             case "howto": ShowHowTo(); break;
             case "controls": ShowControls(); break;
+            case var g when g.StartsWith("guide:"):
+                // guide:<lesson>[:<page>]
+                var parts = g[6..].Split(':');
+                var lesson = Library.Levels.First(l => l.Id == parts[0]);
+                if (parts.Length > 1 && int.TryParse(parts[1], out var pg))
+                {
+                    Play(lesson);
+                    CloseAllOverlays();
+                    ShowGuide(lesson, required: true, pg);
+                }
+                else Play(lesson);
+                break;
             case var i when i.StartsWith("inside:"): ShowInside(i[7..].Split('>')); break;
         }
     }
@@ -214,6 +232,7 @@ public sealed class MainWindow : Window
             Opacity = 0,
             Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(160) }],
             Children = { scrim, o.Card },
+            Tag = o,
         };
         if (overlays.TryPeek(out var below)) below.IsVisible = false;
         overlays.Push(host);
@@ -252,6 +271,23 @@ public sealed class MainWindow : Window
     /// <summary>Shows what's inside a part; double-clicking a part in there opens it on top, one level deeper.</summary>
     void ShowInside(IReadOnlyList<string> trail) =>
         PushOverlay(Overlays.Inside(save, trail, open: t => ShowInside([.. trail, t]), back: CloseOverlay));
+
+    /// <summary>
+    /// The lesson guide. The first time it must be finished to reach the board; backing out of it then
+    /// returns to the lesson list.
+    /// </summary>
+    void ShowGuide(Level level, bool required, int startPage = 0)
+    {
+        if (LessonGuides.For(level.Id) is not { } guide) return;
+        var lessons = Career.Lessons.ToList();
+        PushOverlay(GuideCard.Build(level, guide, $"Lesson {lessons.IndexOf(level) + 1} of {lessons.Count}", required,
+            start: () =>
+            {
+                if (save.GuidesDone.Add(level.Id)) save.Save();
+                CloseOverlay();
+            },
+            leave: required ? () => ShowCareer(CareerScreen.Mode.Tutorial) : CloseOverlay, startPage));
+    }
 
     void ShowPause() => PushOverlay(Overlays.Pause(game.Current,
         resume: CloseOverlay,
@@ -365,7 +401,8 @@ public sealed class MainWindow : Window
         switch (e.Key)
         {
             case Key.Escape when overlays.Count > 0:
-                CloseOverlay();
+                if (overlays.Peek().Tag is Overlay { Escape: { } escape }) escape();
+                else CloseOverlay();
                 e.Handled = true;
                 break;
             case Key.Escape when currentScreen == game && !game.IsRunning:

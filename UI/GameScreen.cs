@@ -50,6 +50,7 @@ public sealed class GameScreen : UserControl
     readonly Icon muteIcon = new() { Size = 14 };
     readonly Button pauseButton = new() { Width = 28, Height = 28, Padding = new Thickness(0), MinHeight = 0, Margin = new Thickness(0, 0, 4, 0) };
     readonly Button controlsButton = new() { Width = 28, Height = 28, Padding = new Thickness(0), MinHeight = 0, Margin = new Thickness(0, 0, 14, 0) };
+    readonly Button guideButton = new() { Width = 28, Height = 28, Padding = new Thickness(0), MinHeight = 0, Margin = new Thickness(-10, 0, 14, 0) };
 
     public Level Current => current;
     public bool IsRunning => running;
@@ -58,6 +59,10 @@ public sealed class GameScreen : UserControl
     public event Action? ControlsRequested;
     /// <summary>A part on the board was double-clicked: show what's inside it.</summary>
     public event Action<string>? PartOpened;
+    /// <summary>A level was loaded onto the board (for the lesson guide).</summary>
+    public event Action<Level>? LessonOpened;
+    /// <summary>The guide button on the board was pressed.</summary>
+    public event Action? GuideRequested;
     public event Action<LevelPassed>? Passed;
     /// <summary>The player wants the chip workshop list (from a workshop session).</summary>
     public event Action? WorkshopRequested;
@@ -166,6 +171,12 @@ public sealed class GameScreen : UserControl
         controlsButton.Content = new Icon { Kind = "command", Size = 14, Foreground = Tokens.TextSecondary };
         ToolTip.SetTip(controlsButton, "Controls (F1)");
         controlsButton.Click += (_, _) => ControlsRequested?.Invoke();
+
+        guideButton.Classes.Add("icon");
+        guideButton.Classes.Add("ghost");
+        guideButton.Content = new Icon { Kind = "info", Size = 14, Foreground = Tokens.TextSecondary };
+        ToolTip.SetTip(guideButton, "Lesson guide: how it works, tips and the quiz");
+        guideButton.Click += (_, _) => GuideRequested?.Invoke();
 
         muteButton.Classes.Add("icon");
         muteButton.Classes.Add("ghost");
@@ -745,15 +756,17 @@ public sealed class GameScreen : UserControl
         crumbLevel.TextTrimming = TextTrimming.CharacterEllipsis;
         crumbLevel.VerticalAlignment = VerticalAlignment.Center;
         crumbSection.VerticalAlignment = VerticalAlignment.Center;
-        var crumbs = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,Auto,*"), Margin = new Thickness(0, 0, 16, 0), ClipToBounds = true };
+        var crumbs = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,Auto,Auto,*"), Margin = new Thickness(0, 0, 16, 0), ClipToBounds = true };
         crumbs.Children.Add(pauseButton);
         Grid.SetColumn(controlsButton, 1);
         crumbs.Children.Add(controlsButton);
-        Grid.SetColumn(crumbSection, 2);
+        Grid.SetColumn(guideButton, 2);
+        crumbs.Children.Add(guideButton);
+        Grid.SetColumn(crumbSection, 3);
         crumbs.Children.Add(crumbSection);
-        Grid.SetColumn(slash, 3);
+        Grid.SetColumn(slash, 4);
         crumbs.Children.Add(slash);
-        Grid.SetColumn(crumbLevel, 4);
+        Grid.SetColumn(crumbLevel, 5);
         crumbs.Children.Add(crumbLevel);
         var readouts = new StackPanel
         {
@@ -962,6 +975,7 @@ public sealed class GameScreen : UserControl
         screen.Playing = true;
         seqGot = null;
         saveChipButton.IsVisible = workshop;
+        guideButton.IsVisible = LessonGuides.For(level.Id) is not null;
         chipsButton.IsVisible = workshop;
         screenPanel.IsVisible = level.Screen;
         tablePanel.IsVisible = !level.Screen && (level.Spec is not null || workshop);
@@ -969,6 +983,7 @@ public sealed class GameScreen : UserControl
         BuildNav();
         BuildParts(available);
         RefreshLive();
+        LessonOpened?.Invoke(level);
     }
 
     void BuildNav()

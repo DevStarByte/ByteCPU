@@ -8,8 +8,11 @@ using ByteGPU.Sim;
 
 namespace ByteGPU.UI;
 
-/// <summary>A card shown above the current screen, plus what should get keyboard focus when it opens.</summary>
-public sealed record Overlay(Control Card, Action Focus);
+/// <summary>
+/// A card shown above the current screen, plus what should get keyboard focus when it opens.
+/// <paramref name="Escape"/> replaces the usual "Esc closes the card".
+/// </summary>
+public sealed record Overlay(Control Card, Action Focus, Action? Escape = null);
 
 /// <summary>Builders for the pause menu, settings, controls, how-to-play and level-complete cards.</summary>
 public static class Overlays

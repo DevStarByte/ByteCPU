@@ -116,7 +116,7 @@ public sealed class ScreenView : Control
         double cell = Cell, size = cell * 8;
         string title = frames > 1 ? Loc.F("Target  frame {0}", frame) : Loc.T("Target");
         DrawScreen(ctx, new Point(0, TitleH), cell, Target, null, int.MaxValue, title);
-        if (!TargetOnly) DrawScreen(ctx, new Point(size + Gap, TitleH), cell, Got, Target, Reveal, Loc.T("Your GPU"));
+        if (!TargetOnly) DrawScreen(ctx, new Point(size + Gap, TitleH), cell, Got, Target, Reveal, Loc.T("Yours"));
     }
 
     void DrawScreen(DrawingContext ctx, Point o, double cell, bool[][]? px, bool[][]? compare, int reveal, string title)

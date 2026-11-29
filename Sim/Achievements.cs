@@ -28,8 +28,6 @@ public static class Achievements
             s => (Career.Lessons.Count(l => l.Chapter == "Basics" && s.Completed.Contains(l.Id)), Career.Lessons.Count(l => l.Chapter == "Basics"))),
         new("total-memory", "Elephant", "Finish the Memory chapter.", "clock", s => Career.Lessons.Where(l => l.Chapter == "Memory").All(l => s.Completed.Contains(l.Id)),
             s => (Career.Lessons.Count(l => l.Chapter == "Memory" && s.Completed.Contains(l.Id)), Career.Lessons.Count(l => l.Chapter == "Memory"))),
-        new("total-graphics", "Painter", "Finish the Graphics chapter.", "image", s => Career.Lessons.Where(l => l.Chapter == "Graphics").All(l => s.Completed.Contains(l.Id)),
-            s => (Career.Lessons.Count(l => l.Chapter == "Graphics" && s.Completed.Contains(l.Id)), Career.Lessons.Count(l => l.Chapter == "Graphics"))),
         new("bitsy", "Production run", "Finish every job for Bitsy Robotics.", "star", s => Career.Story.Where(l => l.Client == "Bitsy Robotics").All(l => s.Completed.Contains(l.Id)),
             s => (Career.Story.Count(l => l.Client == "Bitsy Robotics" && s.Completed.Contains(l.Id)), Career.Story.Count(l => l.Client == "Bitsy Robotics"))),
         new("payroll", "On the payroll", "Deliver your first contract.", "briefcase", s => Delivered(s) >= 1),
@@ -40,11 +38,6 @@ public static class Achievements
         Rank("rank-engineer", 2),
         Rank("rank-senior", 3),
         Rank("rank-architect", 4),
-
-        // The GPU storyline
-        new("pixel-pusher", "Pixel pusher", "Deliver your first shader job.", "image", s => Done(s, "diag")),
-        new("first-frame", "First frame", "Render the full-colour frame for Lumen Games.", "image", s => Done(s, "final")),
-        new("it-moves", "It moves!", "Deliver the animated title for Lumen Games.", "film", s => Done(s, "anim-final")),
 
         // Skill
         new("under-budget", "Thrifty", "Deliver a contract with parts costing at most a tenth of its fee.", "banknote"),

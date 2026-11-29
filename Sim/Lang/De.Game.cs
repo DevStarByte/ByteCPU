@@ -121,7 +121,7 @@ static partial class De_
         ["Wrong ticks are marked red in the timing diagram. The first one:"] = "Falsche Takte sind im Zeitverlauf rot markiert. Der erste:",
         ["tick {0}: {1}\nwanted  {2}\nyours   {3}"] = "Takt {0}: {1}\nsoll    {2}\nist     {3}",
         ["{0} is now in your parts. Built with {1} parts."] = "{0} ist jetzt bei deinen Bauteilen. Gebaut mit {1} Bauteilen.",
-        ["A full RGB frame, rendered by a GPU you built from a single NAND gate. Built with {0} parts."] = "Ein kompletter RGB-Frame, gerendert von einer GPU, die du aus einem einzigen NAND-Gatter gebaut hast. Gebaut mit {0} Bauteilen.",
+        ["A program running on a processor you built from a single NAND gate. Built with {0} parts."] = "Ein Programm, das auf einem Prozessor läuft, den du aus einem einzigen NAND-Gatter gebaut hast. Gebaut mit {0} Bauteilen.",
         ["Built with {0} parts."] = "Gebaut mit {0} Bauteilen.",
         ["Signal loop"] = "Signalschleife",
         ["A trace feeds back into its own chain without passing through a memory part, so the output never settles. Remove that trace, or put a REG in the loop."] = "Eine Leitung führt in ihre eigene Kette zurück, ohne durch ein Speicherbauteil zu gehen, deshalb kommt der Ausgang nie zur Ruhe. Entferne diese Leitung oder setze ein REG in die Schleife.",

@@ -21,12 +21,6 @@ static partial class De_
         ["Deliver 10 contracts."] = "Liefere 10 Aufträge ab.",
         ["Completionist"] = "Komplettierer",
         ["Deliver every contract."] = "Liefere jeden Auftrag ab.",
-        ["Pixel pusher"] = "Pixelschieber",
-        ["Deliver your first shader job."] = "Liefere deinen ersten Shader-Auftrag ab.",
-        ["First frame"] = "Erster Frame",
-        ["Render the full-colour frame for Lumen Games."] = "Rendere den vollfarbigen Frame für Lumen Games.",
-        ["It moves!"] = "Es bewegt sich!",
-        ["Deliver the animated title for Lumen Games."] = "Liefere den animierten Titel für Lumen Games ab.",
         ["Thrifty"] = "Sparfuchs",
         ["Back for more"] = "Nachschlag",
         ["Rebuild a delivered contract more cheaply and earn the difference."] = "Bau einen abgelieferten Auftrag günstiger nach und kassiere die Differenz.",
@@ -128,7 +122,7 @@ static partial class De_
         // Shader screens
         ["Target"] = "Ziel",
         ["Target  frame {0}"] = "Ziel  Frame {0}",
-        ["Your GPU"] = "Deine GPU",
+        ["Yours"] = "Deins",
 
         // Lesson guide card
         ["Back"] = "Zurück",
@@ -145,8 +139,6 @@ static partial class De_
         ["Not quite. Have another look and try again."] = "Nicht ganz. Schau noch mal genau hin und versuch es erneut.",
         ["Start building"] = "Losbauen",
         ["Next question"] = "Nächste Frage",
-        ["Painter"] = "Maler",
-        ["Finish the Graphics chapter."] = "Schließe das Kapitel „Grafik“ ab.",
         ["Production run"] = "Serienstart",
         ["Finish every job for Bitsy Robotics."] = "Erledige jeden Auftrag für Bitsy Robotics.",
         ["Deliver a contract with parts costing at most a tenth of its fee."] = "Liefere einen Auftrag, dessen Bauteile höchstens ein Zehntel des Honorars kosten.",

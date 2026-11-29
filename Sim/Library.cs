@@ -3,22 +3,7 @@ namespace ByteCPU.Sim;
 /// <summary>All chip types and the campaign levels.</summary>
 public static class Library
 {
-    static readonly string[] XY = ["X0", "X1", "X2", "Y0", "Y1", "Y2"];
-    /// <summary>Animated shaders: pixel position plus the frame number F (0 to 7).</summary>
-    static readonly string[] XYF = ["X0", "X1", "X2", "Y0", "Y1", "Y2", "F0", "F1", "F2"];
-
-    static int X(bool[] i) => (i[0] ? 1 : 0) | (i[1] ? 2 : 0) | (i[2] ? 4 : 0);
-    static int Y(bool[] i) => (i[3] ? 1 : 0) | (i[4] ? 2 : 0) | (i[5] ? 4 : 0);
     static bool Bit(int v, int b) => ((v >> b) & 1) == 1;
-
-    static bool Checker(bool[] i) => i[1] ^ i[4];
-    static bool Diag(bool[] i) => X(i) == Y(i);
-    static bool Frame(bool[] i) => X(i) is 0 or 7 || Y(i) is 0 or 7;
-    static bool Stripes(bool[] i) => Bit(X(i) + Y(i), 1);
-    static int F(bool[] i) => (i[6] ? 1 : 0) | (i[7] ? 2 : 0) | (i[8] ? 4 : 0);
-    static bool Scroll(bool[] i) => X(i) == F(i);
-    static bool March(bool[] i) => Bit((X(i) & 3) + (F(i) & 3), 1);
-    static bool Cursor(bool[] i) => X(i) < 2 && Y(i) >= 6 && !i[6];
 
     public static readonly Dictionary<string, ChipSpec> Chips = new ChipSpec[]
     {
@@ -37,14 +22,6 @@ public static class Library
                 Eval = i => { int s = (i[0] ? 1 : 0) + (i[1] ? 2 : 0) + (i[2] ? 1 : 0) + (i[3] ? 2 : 0); return [Bit(s, 0), Bit(s, 1), Bit(s, 2)]; }, Category = ChipCategory.Arithmetic },
         new() { Name = "EQ3", Summary = "EQ is 1 when the 3-bit numbers A and B are equal.", Cost = 12, Inputs = ["A0", "A1", "A2", "B0", "B1", "B2"], Outputs = ["EQ"],
                 Eval = i => [i[0] == i[3] && i[1] == i[4] && i[2] == i[5]], Category = ChipCategory.Routing },
-        new() { Name = "CHECKER", Summary = "Shader: ON for every other 2-by-2 square of the 8-by-8 screen, giving a checkerboard.", Cost = 20, Inputs = XY, Outputs = ["ON"], Eval = i => [Checker(i)], Category = ChipCategory.Shader },
-        new() { Name = "DIAG", Summary = "Shader: ON where X equals Y, drawing a diagonal line.", Cost = 20,    Inputs = XY, Outputs = ["ON"], Eval = i => [Diag(i)], Category = ChipCategory.Shader },
-        new() { Name = "FRAME", Summary = "Shader: ON along the outer edge of the screen (X or Y is 0 or 7).", Cost = 20,   Inputs = XY, Outputs = ["ON"], Eval = i => [Frame(i)], Category = ChipCategory.Shader },
-        new() { Name = "STRIPES", Summary = "Shader: diagonal stripes two pixels wide.", Cost = 20, Inputs = XY, Outputs = ["ON"], Eval = i => [Stripes(i)], Category = ChipCategory.Shader },
-        new() { Name = "SCROLL", Summary = "Shader: lights the column X that equals the frame number F, so a line sweeps across over time.", Cost = 20, Inputs = ["X0", "X1", "X2", "F0", "F1", "F2"], Outputs = ["ON"], Category = ChipCategory.Shader,
-                Eval = i => [(i[0] ? 1 : 0) + (i[1] ? 2 : 0) + (i[2] ? 4 : 0) == (i[3] ? 1 : 0) + (i[4] ? 2 : 0) + (i[5] ? 4 : 0)] },
-        new() { Name = "MARCH", Summary = "Shader: stripes that move one step each frame.", Cost = 20, Inputs = ["X0", "X1", "F0", "F1"], Outputs = ["ON"], Category = ChipCategory.Shader,
-                Eval = i => [Bit((i[0] ? 1 : 0) + (i[1] ? 2 : 0) + (i[2] ? 1 : 0) + (i[3] ? 2 : 0), 1)] },
         // Memory parts: their outputs are what they stored on the previous clock tick.
         new() { Name = "REG", Summary = "Memory: on each clock tick, stores D. Q shows what D was one tick ago.", Cost = 5, Inputs = ["D"], Outputs = ["Q"], Category = ChipCategory.Memory,
                 StateBits = 1, Next = (i, s) => i[0] ? 1 : 0, Eval = _ => [false] },
@@ -138,23 +115,6 @@ public static class Library
             Inputs = ["EN"], Outputs = ["Q0", "Q1"],
             Sequence = Seq(["1111011101111011"], (i, s) => ([(s & 1) == 1, (s & 2) == 2], i[0] ? (s + 1) & 3 : s)),
             Description = "Count clock ticks. Q1 Q0 is a 2-bit number that goes up by one on every tick where EN is 1, wrapping from 3 back to 0.\n\nHint: two REGs hold the count. Adding 1 is a job for a half adder." },
-
-        // ---------- Graphics chapter: how a GPU draws, ending with the splash screen for Lumen Games ----------
-        new() { Id = "g-top", Kind = LevelKind.Lesson, Chapter = "Graphics", Title = "Top half", Screen = true,
-            Inputs = XY, Outputs = ["ON"], Spec = i => [!i[5]],
-            Description = "Your circuit is now a pixel shader. It runs once for every pixel of an 8×8 screen, given that pixel's X and Y (3 bits each), and decides whether the pixel lights up.\n\nLight the top half of the screen." },
-        new() { Id = "g-corner", Kind = LevelKind.Lesson, Chapter = "Graphics", Title = "Corner square", Screen = true,
-            Inputs = XY, Outputs = ["ON"], Spec = i => [!i[2] && !i[5]],
-            Description = "Light the 4×4 square in the top-left corner: the pixels where X is less than 4 and Y is less than 4." },
-        new() { Id = "g-quads", Kind = LevelKind.Lesson, Chapter = "Graphics", Title = "Quarters", Screen = true,
-            Inputs = XY, Outputs = ["ON"], Spec = i => [i[2] ^ i[5]],
-            Description = "Light the top-right and bottom-left quarters, so the screen becomes a big checkerboard of four squares." },
-        new() { Id = "g-color", Kind = LevelKind.Lesson, Chapter = "Graphics", Title = "Colours", Screen = true,
-            Inputs = XY, Outputs = ["R", "G", "B"], Spec = i => [!i[5], i[2], !i[2] && !i[5]],
-            Description = "Pixels have colour. With three outputs, R, G and B, each pixel mixes red, green and blue light.\n\nR = the top half\nG = the right half\nB = the top-left corner square" },
-        new() { Id = "checker", Kind = LevelKind.Lesson, Chapter = "Graphics", Title = "Splash screen", Screen = true, Unlocks = "CHECKER",
-            Inputs = XY, Outputs = ["ON"], Spec = Chips["CHECKER"].Eval,
-            Description = "Lumen Games is building a game console and wants its own graphics chip. Before they hire anyone, they ask for a test piece: the boot screen.\n\nRender a checkerboard of 2×2 squares." },
 
         // ---------- Contracts: real devices for (fictional) clients ----------
         new() { Id = "fridge-door", Kind = LevelKind.Contract, Budget = 15, Title = "Fridge door module",
@@ -365,50 +325,6 @@ public static class Library
             Sequence = Seq(["1101100011101000", "0000110110010111"], (i, s) =>
                 ([s == 3, s == 0], i[0] && !i[1] ? Math.Min(s + 1, 3) : i[1] && !i[0] ? Math.Max(s - 1, 0) : s)),
             Description = "Bitsy is going into production! One last job before the first hundred roll off the line.\n\nBitsy carries up to 3 parcels. Keep count: LOAD adds one and DROP takes one away. The count can't go above 3 or below 0, and if both happen on the same tick it stays the same. Light FULL at 3 parcels and EMPTY at 0. The count starts at 0." },
-
-        // Lumen Games hires you for graphics work: the shader jobs.
-        new() { Id = "diag", Kind = LevelKind.Contract, Budget = 30, Story = true, Title = "Loading bar", Screen = true, Unlocks = "DIAG",
-            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 600, MinCredits = 1400, Requires = ["checker"],
-            Inputs = XY, Outputs = ["ON"], Spec = Chips["DIAG"].Eval,
-            Description = "Your splash screen won us over. We're building a console and we want our own graphics chip, and you're the first engineer we've hired for it.\n\nThe loading screen needs a diagonal sweep: light up the pixels where X equals Y. You built something for this already." },
-        new() { Id = "frame", Kind = LevelKind.Contract, Budget = 70, Story = true, Title = "HUD border", Screen = true, Unlocks = "FRAME",
-            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 700, MinCredits = 1400, Requires = ["diag"],
-            Inputs = XY, Outputs = ["ON"], Spec = Chips["FRAME"].Eval,
-            Description = "Draw a 1-pixel border around the screen for the HUD: X is 0 or 7, or Y is 0 or 7.\n\n7 is 111 in binary, 0 is 000." },
-        new() { Id = "stripes", Kind = LevelKind.Contract, Budget = 40, Story = true, Title = "Speed lines", Screen = true, Unlocks = "STRIPES",
-            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 700, MinCredits = 1400, Requires = ["frame"],
-            Inputs = XY, Outputs = ["ON"], Spec = Chips["STRIPES"].Eval,
-            Description = "Racing mode needs diagonal speed lines: a pixel is ON when bit 1 of (X + Y) is set.\n\nOnly the low two bits of X and Y matter. Your adder can help." },
-        new() { Id = "final", Kind = LevelKind.Contract, Budget = 100, Story = true, Title = "First frame (RGB)", Screen = true,
-            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 1500, MinCredits = 1400,
-            Requires = ["diag", "frame", "stripes"],
-            Inputs = XY, Outputs = ["R", "G", "B"],
-            Spec = i => [Frame(i), Diag(i), Stripes(i) && !Frame(i)],
-            Description = "The big one: the first full-colour frame from our own chip. Each pixel now has three outputs.\n\nR = border\nG = diagonal\nB = speed lines, but not on the border\n\nYour shader chips will make this quick." },
-
-        // Lumen Games, part two: animation. The frame number joins X and Y as shader inputs.
-        new() { Id = "frame-timer", Kind = LevelKind.Contract, Budget = 50, Story = true, Title = "Frame timer",
-            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 900, MinCredits = 1400, Requires = ["final", "m-count"],
-            Inputs = ["VSYNC"], Outputs = ["F0", "F1", "F2"],
-            Sequence = Seq(["1111101111111111"], (i, s) => ([(s & 1) == 1, (s & 2) == 2, (s & 4) == 4], i[0] ? (s + 1) & 7 : s)),
-            Description = "The still frame shipped. Now we want things to move.\n\nThe screen sends VSYNC each time it finishes drawing a frame. Count frames on F2 F1 F0: go up by one on every tick with VSYNC, wrapping from 7 back to 0. Your shaders will get this frame number as an input." },
-        new() { Id = "scroll", Kind = LevelKind.Contract, Budget = 30, Story = true, Screen = true, Unlocks = "SCROLL", Title = "Scrolling column",
-            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 900, MinCredits = 1400, Requires = ["frame-timer"],
-            Inputs = XYF, Outputs = ["ON"], Spec = i => [Scroll(i)],
-            Description = "Your first animated shader. Besides X and Y, it now gets the frame number F (3 bits, 0 to 7) and runs for every pixel of all 8 frames.\n\nLight the column where X equals F, so a bar sweeps from left to right." },
-        new() { Id = "march", Kind = LevelKind.Contract, Budget = 40, Story = true, Screen = true, Unlocks = "MARCH", Title = "Marching stripes",
-            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 1000, MinCredits = 1400, Requires = ["scroll"],
-            Inputs = XYF, Outputs = ["ON"], Spec = i => [March(i)],
-            Description = "Loading screens need marching stripes.\n\nA pixel is ON when bit 1 of (X + F) is set, using only the low two bits of X and F. The stripes shuffle along by one column every frame." },
-        new() { Id = "cursor", Kind = LevelKind.Contract, Budget = 36, Story = true, Screen = true, Title = "Blinking cursor",
-            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 1000, MinCredits = 1400, Requires = ["march"],
-            Inputs = XYF, Outputs = ["ON"], Spec = i => [Cursor(i)],
-            Description = "The text console needs a cursor.\n\nDraw a 2×2 block in the bottom-left corner (X is 0 or 1, Y is 6 or 7) that blinks: visible on even frames (F0 is 0), hidden on odd ones." },
-        new() { Id = "anim-final", Kind = LevelKind.Contract, Budget = 110, Story = true, Screen = true, Title = "Animated title (RGB)",
-            Client = "Lumen Games", Contact = "Kira Sato, tech art", Payout = 2500, MinCredits = 1400, Requires = ["cursor"],
-            Inputs = XYF, Outputs = ["R", "G", "B"],
-            Spec = i => [Frame(i), Scroll(i), March(i) && !Frame(i)],
-            Description = "The console's boot animation, in full colour.\n\nR = border\nG = the scrolling column\nB = marching stripes, but not on the border\n\nYour shader chips will do most of the work." },
 
         new() { Id = "sandbox", Kind = LevelKind.Sandbox, Title = "Sandbox",
             Inputs = ["IN0", "IN1", "IN2", "IN3"], Outputs = ["OUT0", "OUT1", "OUT2", "OUT3"],

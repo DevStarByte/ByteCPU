@@ -7,7 +7,6 @@ static partial class De_
         // ---------- Chapter names (Level.Chapter; compare in English, show via Loc.T) ----------
         ["Basics"] = "Grundlagen",
         ["Memory"] = "Speicher",
-        ["Graphics"] = "Grafik",
         ["Memory (after the basics)"] = "Speicher (nach den Grundlagen)",
         ["{0} (after the basics)"] = "{0} (nach den Grundlagen)",
 
@@ -36,18 +35,6 @@ static partial class De_
             "Addiert zwei 2-Bit-Zahlen (jeweils 0 bis 3). A0 und B0 sind die niedrigen Bits; S2 S1 S0 ist die Summe (0 bis 6).",
         ["EQ is 1 when the 3-bit numbers A and B are equal."] =
             "EQ ist 1, wenn die 3-Bit-Zahlen A und B gleich sind.",
-        ["Shader: ON for every other 2-by-2 square of the 8-by-8 screen, giving a checkerboard."] =
-            "Shader: ON für jedes zweite 2×2-Feld des 8×8-Bildschirms – ergibt ein Schachbrett.",
-        ["Shader: ON where X equals Y, drawing a diagonal line."] =
-            "Shader: ON, wo X gleich Y ist – zeichnet eine diagonale Linie.",
-        ["Shader: ON along the outer edge of the screen (X or Y is 0 or 7)."] =
-            "Shader: ON entlang des äußeren Bildschirmrands (X oder Y ist 0 oder 7).",
-        ["Shader: diagonal stripes two pixels wide."] =
-            "Shader: diagonale Streifen, zwei Pixel breit.",
-        ["Shader: lights the column X that equals the frame number F, so a line sweeps across over time."] =
-            "Shader: leuchtet in der Spalte X, die der Frame-Nummer F entspricht, sodass eine Linie mit der Zeit über den Bildschirm wandert.",
-        ["Shader: stripes that move one step each frame."] =
-            "Shader: Streifen, die sich mit jedem Frame einen Schritt weiterbewegen.",
         ["Memory: on each clock tick, stores D. Q shows what D was one tick ago."] =
             "Speicher: Speichert bei jedem Takt D. Q zeigt, was D einen Takt zuvor war.",
         ["Memory: on each clock tick where T is 1, Q flips. When T is 0, Q stays."] =
@@ -91,16 +78,6 @@ static partial class De_
         ["Metro turnstile"] = "U-Bahn-Drehkreuz",
         ["Traffic light cycle"] = "Ampelzyklus",
         ["Coin credit"] = "Münzguthaben",
-        ["Splash screen"] = "Startbildschirm",
-        ["Loading bar"] = "Ladebalken",
-        ["HUD border"] = "HUD-Rahmen",
-        ["Speed lines"] = "Speed-Lines",
-        ["First frame (RGB)"] = "Erster Frame (RGB)",
-        ["Frame timer"] = "Frame-Zähler",
-        ["Scrolling column"] = "Wandernde Spalte",
-        ["Marching stripes"] = "Laufende Streifen",
-        ["Blinking cursor"] = "Blinkender Cursor",
-        ["Animated title (RGB)"] = "Animierter Titel (RGB)",
         ["Sandbox"] = "Sandbox",
 
         // ---------- Contract contacts (names stay, roles translated) ----------
@@ -125,7 +102,6 @@ static partial class De_
         ["Rafael Cruz, LED signs"] = "Rafael Cruz, LED-Schilder",
         ["Bea Lindqvist, cabinet hardware"] = "Bea Lindqvist, Gehäuse-Hardware",
         ["Victor Hale, security"] = "Victor Hale, Sicherheitsdienst",
-        ["Kira Sato, tech art"] = "Kira Sato, Tech-Art",
 
         // ---------- Lesson descriptions ----------
         ["Every chip starts with a single gate. A NAND outputs 0 only when both of its inputs are 1.\n\nBuild a NOT: OUT must always be the opposite of A. The coach on the board will walk you through it."] =
@@ -220,42 +196,8 @@ static partial class De_
             "Eine Ampel mit vier Phasen: Grün (GREEN), dann Gelb (AMBER), dann Rot (RED), dann Rot und Gelb zusammen, dann wieder Grün.\n\nDie Ampel wechselt bei jedem Takt in die nächste Phase, solange RUN an ist, und bleibt stehen, solange es aus ist. Sie startet auf Grün.",
         ["The coin counter was a hit. The new machines take one coin at a time.\n\nCount the coins as they come in. On the tick the third coin arrives, VEND, and start counting from zero again."] =
             "Der Münzzähler war ein Erfolg. Die neuen Automaten nehmen eine Münze nach der anderen.\n\nZähle die Münzen, während sie eingeworfen werden. In dem Takt, in dem die dritte Münze ankommt, gib aus (VEND) und fang wieder bei null an zu zählen.",
-        ["Draw a 1-pixel border around the screen for the HUD: X is 0 or 7, or Y is 0 or 7.\n\n7 is 111 in binary, 0 is 000."] =
-            "Zeichne für das HUD einen 1 Pixel breiten Rahmen um den Bildschirm: X ist 0 oder 7, oder Y ist 0 oder 7.\n\n7 ist 111 im Binärsystem, 0 ist 000.",
-        ["Racing mode needs diagonal speed lines: a pixel is ON when bit 1 of (X + Y) is set.\n\nOnly the low two bits of X and Y matter. Your adder can help."] =
-            "Der Rennmodus braucht diagonale Speed-Lines: Ein Pixel ist ON, wenn Bit 1 von (X + Y) gesetzt ist.\n\nNur die zwei niedrigen Bits von X und Y zählen. Dein Addierer kann helfen.",
-        ["The big one: the first full-colour frame from our own chip. Each pixel now has three outputs.\n\nR = border\nG = diagonal\nB = speed lines, but not on the border\n\nYour shader chips will make this quick."] =
-            "Der große Moment: der erste vollfarbige Frame aus unserem eigenen Chip. Jedes Pixel hat jetzt drei Ausgänge.\n\nR = Rahmen\nG = Diagonale\nB = Speed-Lines, aber nicht auf dem Rahmen\n\nMit deinen Shader-Chips geht das schnell.",
-        ["The still frame shipped. Now we want things to move.\n\nThe screen sends VSYNC each time it finishes drawing a frame. Count frames on F2 F1 F0: go up by one on every tick with VSYNC, wrapping from 7 back to 0. Your shaders will get this frame number as an input."] =
-            "Das Standbild ist ausgeliefert. Jetzt soll sich etwas bewegen.\n\nDer Bildschirm sendet VSYNC, jedes Mal wenn er einen Frame fertig gezeichnet hat. Zähle die Frames auf F2 F1 F0: Erhöhe bei jedem Takt mit VSYNC um eins und springe von 7 wieder auf 0. Deine Shader bekommen diese Frame-Nummer als Eingang.",
-        ["Your first animated shader. Besides X and Y, it now gets the frame number F (3 bits, 0 to 7) and runs for every pixel of all 8 frames.\n\nLight the column where X equals F, so a bar sweeps from left to right."] =
-            "Dein erster animierter Shader. Neben X und Y bekommt er jetzt die Frame-Nummer F (3 Bits, 0 bis 7) und läuft für jedes Pixel aller 8 Frames.\n\nLass die Spalte leuchten, in der X gleich F ist, sodass ein Balken von links nach rechts wandert.",
-        ["Loading screens need marching stripes.\n\nA pixel is ON when bit 1 of (X + F) is set, using only the low two bits of X and F. The stripes shuffle along by one column every frame."] =
-            "Ladebildschirme brauchen laufende Streifen.\n\nEin Pixel ist ON, wenn Bit 1 von (X + F) gesetzt ist, wobei nur die zwei niedrigen Bits von X und F zählen. Die Streifen rücken mit jedem Frame eine Spalte weiter.",
-        ["The text console needs a cursor.\n\nDraw a 2×2 block in the bottom-left corner (X is 0 or 1, Y is 6 or 7) that blinks: visible on even frames (F0 is 0), hidden on odd ones."] =
-            "Die Textkonsole braucht einen Cursor.\n\nZeichne einen 2×2-Block in die untere linke Ecke (X ist 0 oder 1, Y ist 6 oder 7), der blinkt: sichtbar in geraden Frames (F0 ist 0), unsichtbar in ungeraden.",
-        ["The console's boot animation, in full colour.\n\nR = border\nG = the scrolling column\nB = marching stripes, but not on the border\n\nYour shader chips will do most of the work."] =
-            "Die Boot-Animation der Konsole, in voller Farbe.\n\nR = Rahmen\nG = die wandernde Spalte\nB = laufende Streifen, aber nicht auf dem Rahmen\n\nDeine Shader-Chips erledigen den Großteil der Arbeit.",
         ["Free build with every chip you've unlocked. No tests: click inputs to toggle them and watch the signals flow."] =
             "Freies Bauen mit allen Chips, die du freigeschaltet hast. Keine Tests: Klick auf Eingänge, um sie umzuschalten, und sieh zu, wie die Signale fließen.",
-
-        // ---------- Graphics chapter ----------
-        ["Top half"] = "Obere Hälfte",
-        ["Corner square"] = "Eckquadrat",
-        ["Quarters"] = "Viertel",
-        ["Colours"] = "Farben",
-        ["Your circuit is now a pixel shader. It runs once for every pixel of an 8×8 screen, given that pixel's X and Y (3 bits each), and decides whether the pixel lights up.\n\nLight the top half of the screen."] =
-            "Deine Schaltung ist jetzt ein Pixel-Shader. Sie läuft einmal für jedes Pixel eines 8×8-Bildschirms, bekommt dessen X und Y (je 3 Bits) und entscheidet, ob das Pixel leuchtet.\n\nLass die obere Hälfte des Bildschirms leuchten.",
-        ["Light the 4×4 square in the top-left corner: the pixels where X is less than 4 and Y is less than 4."] =
-            "Lass das 4×4-Quadrat in der oberen linken Ecke leuchten: die Pixel, bei denen X kleiner als 4 und Y kleiner als 4 ist.",
-        ["Light the top-right and bottom-left quarters, so the screen becomes a big checkerboard of four squares."] =
-            "Lass das obere rechte und das untere linke Viertel leuchten, sodass der Bildschirm ein großes Schachbrett aus vier Feldern wird.",
-        ["Pixels have colour. With three outputs, R, G and B, each pixel mixes red, green and blue light.\n\nR = the top half\nG = the right half\nB = the top-left corner square"] =
-            "Pixel haben Farbe. Mit drei Ausgängen, R, G und B, mischt jedes Pixel rotes, grünes und blaues Licht.\n\nR = die obere Hälfte\nG = die rechte Hälfte\nB = das Eckquadrat oben links",
-        ["Lumen Games is building a game console and wants its own graphics chip. Before they hire anyone, they ask for a test piece: the boot screen.\n\nRender a checkerboard of 2×2 squares."] =
-            "Lumen Games baut eine Spielkonsole und will einen eigenen Grafikchip. Bevor sie jemanden einstellen, wollen sie ein Probestück sehen: den Startbildschirm.\n\nZeichne ein Schachbrett aus 2×2-Feldern.",
-        ["Your splash screen won us over. We're building a console and we want our own graphics chip, and you're the first engineer we've hired for it.\n\nThe loading screen needs a diagonal sweep: light up the pixels where X equals Y. You built something for this already."] =
-            "Dein Startbildschirm hat uns überzeugt. Wir bauen eine Konsole und wollen einen eigenen Grafikchip, und du bist die erste Person, die wir als Ingenieur dafür einstellen.\n\nDer Ladebildschirm braucht einen diagonalen Strich: Lass die Pixel leuchten, bei denen X gleich Y ist. Dafür hast du schon etwas gebaut.",
 
         // ---------- More board jobs ----------
         ["Bike light"] = "Fahrradlicht",

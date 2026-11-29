@@ -294,8 +294,7 @@ public static class Overlays
                 Section("boxes", "Chip workshop", "After the tutorial you can design your own parts: name a chip, pick its pins, build what's inside and save it. Your chips show up in the parts bar for contracts and the sandbox, priced at what their insides cost. Chips can hold memory too, up to 6 bits."),
                 Section("bug", "Debugging", "In the sandbox and the chip workshop, press Debug on the board (or F10) to step through your circuit. Each step moves the signal one part further: parts it hasn't reached are greyed out, and the ones it just reached are outlined. With memory on the board, stepping past the end ticks the clock."),
                 Section("crown", "Achievements", "Milestones for your progress and for clever or frugal builds, a few of them secret. See them all from the main menu."),
-                Section("image", "Shaders", "In the Graphics chapter and on shader jobs your circuit runs once for every pixel of an 8×8 screen, given that pixel's X and Y. That is exactly what a GPU does, millions of times per frame."),
-                Section("briefcase", "Contracts", "Once the tutorial is done, clients post jobs on the contract board: fridges, coffee machines, lifts, game consoles. Delivered contracts pay credits, and credits raise your rank so bigger clients will hire you."),
+                Section("briefcase", "Contracts", "Once the tutorial is done, clients post jobs on the contract board: fridges, coffee machines, lifts, robots. Delivered contracts pay credits, and credits raise your rank so bigger clients will hire you."),
                 Section("command", "Controls", "Press F1 at any time to see every mouse and keyboard control."),
                 KeyList(),
                 close1,
@@ -861,7 +860,7 @@ public static class Overlays
 
     public static Overlay ContractComplete(LevelPassed r, Action board, Action stay)
     {
-        bool finale = r.Level.Id == "final";
+        bool finale = r.Level.Finale;
         int earned = r.CreditsAfter - r.CreditsBefore;
 
         // The credits you actually gain count up with coin ticks, then the new balance settles.
@@ -897,7 +896,7 @@ public static class Overlays
             new StackPanel
             {
                 Spacing = 2,
-                Children = { GameScreen.Meta(r.Level.Client ?? ""), Title(finale ? Loc.T("Your GPU is complete") : Loc.T("Contract delivered")) },
+                Children = { GameScreen.Meta(r.Level.Client ?? ""), Title(finale ? Loc.T("Your CPU is complete") : Loc.T("Contract delivered")) },
             },
             Breakdown(r),
             new StackPanel
@@ -931,7 +930,7 @@ public static class Overlays
         if (r.Level.Unlocks is { } unlock && r.FirstClear) content.Add(NewPart(unlock));
 
         content.Add(Body(finale
-            ? Loc.F("{0} writes: \"It works. Our own chip, rendering our own frame. Welcome to the team.\"", r.Level.Contact?.Split(',')[0])
+            ? Loc.F("{0} writes: \"It works. Our own processor, running our own program. Welcome to the team.\"", r.Level.Contact?.Split(',')[0])
             : Loc.F("{0} signed off on it.", r.Level.Contact?.Split(',')[0])));
 
         var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 4, -18, 0) };

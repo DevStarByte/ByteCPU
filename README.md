@@ -1,6 +1,6 @@
 # ByteCPU
 
-A logic-circuit puzzle game: start with a single NAND gate, build your own chips, then take contracts wiring up smart fridges, drones and finally a GPU.
+A logic-circuit puzzle game: start with a single NAND gate, build your own chips, then take contracts wiring up smart fridges, drones and robots, on the way to building your own processor.
 
 Built with C#, .NET 11 and [Avalonia](https://avaloniaui.net).
 
@@ -11,14 +11,12 @@ Built with C#, .NET 11 and [Avalonia](https://avaloniaui.net).
 - **Company money.** Your company starts with 100 cr. Clients pay the fee as soon as you accept a job, and the parts you build with are paid when you deliver, so cheaper builds keep more. There are no budgets: any working build is accepted. Give a job back unfinished and you repay the fee. Rebuild a delivered job more cheaply to raise your best profit, which counts toward your rank.
 - **Memory.** A second tutorial chapter adds a clock and the REG memory part. Build delay lines, toggles, registers and counters, then take clocked jobs like a metro turnstile, a car's turn signal and a four-phase traffic light. Clocked tests are shown as a timing diagram, tick by tick.
 - **Chip workshop.** Design your own parts: name a chip, choose its pins, build what's inside and save it. Custom chips appear in your parts bar for contracts and the sandbox, cost what their insides cost, can be built from other custom chips, and can hold up to 6 bits of memory.
-- **Look inside.** Double-click any part to open the board it was built from: your lesson or contract build, your own chip, or a NAND flip-flop for REG. Next to it are your results for that build: its truth table, timing diagram or rendered picture, how many parts you used and whether it was NAND only.
+- **Look inside.** Double-click any part to open the board it was built from: your lesson or contract build, your own chip, or a NAND flip-flop for REG. Next to it are your results for that build: its truth table or timing diagram, how many parts you used and whether it was NAND only.
 - **Debugger.** In the sandbox and the chip workshop, press Debug (or F10) to step through your circuit: the signal moves one layer of parts per step, parts it hasn't reached yet are greyed out, and the ones it just reached are outlined. On boards with memory, stepping past the end ticks the clock. Run all inputs plays every input combination through the board like a test run, fills in the truth table row by row and sums up what each output did, with no pass or fail.
-- **Achievements.** 24 local achievements for progress, frugal or clever builds and using the tools, a couple of them secret.
+- **Achievements.** 28 local achievements for progress, frugal or clever builds and using the tools, a couple of them secret.
 - **Ranks.** Profits raise your rank from Apprentice to Chip architect, and higher ranks unlock bigger clients.
-- **Graphics.** A third tutorial chapter explains how a GPU draws: your circuit becomes a pixel shader, picks out halves, squares and checkerboards from the bits of X and Y, mixes red, green and blue, and ends with the splash screen that gets a game studio interested.
 - **Your company.** When the contract board opens you found your own company: clients hire it by name, and you can rename it in Settings.
 - **Bitsy Robotics.** A storyline that starts right after the tutorial: a two-person garage startup hires you to wire up their parcel robot, from bumpers and line following to brakes, bump memory and a parcel counter, until it goes into production.
-- **The GPU.** A game studio hires you to build their graphics chip: your circuit becomes a pixel shader that runs once for every pixel of an 8×8 screen, ending with a full-colour frame. Then they want animation: build the frame timer, and your shaders get the frame number as an input, rendering scrolling, marching and blinking effects across 8 frames.
 
 Test results only appear once you run the tests. The run plays every input combination through your board while signals flow along the wires.
 

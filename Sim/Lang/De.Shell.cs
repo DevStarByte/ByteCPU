@@ -10,7 +10,7 @@ static partial class De_
         ["Update"] = "Update",
         ["Lesson {0} of {1}"] = "Lektion {0} von {1}",
         ["Achievement unlocked"] = "Erfolg freigeschaltet",
-        ["Build a graphics chip from a single NAND gate."] = "Baue einen Grafikchip aus einem einzigen NAND-Gatter.",
+        ["Build a processor from a single NAND gate."] = "Baue einen Prozessor aus einem einzigen NAND-Gatter.",
         ["Restart to update"] = "Neu starten und aktualisieren",
         ["version {0}"] = "Version {0}",
         ["Start the tutorial"] = "Tutorial starten",

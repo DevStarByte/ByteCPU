@@ -1772,8 +1772,8 @@ public sealed class GameScreen : UserControl
 
             string body = current.Unlocks is { } u
                 ? Loc.F("{0} is now in your parts. Built with {1} parts.", u, used)
-                : current.Id == "final"
-                    ? Loc.F("A full RGB frame, rendered by a GPU you built from a single NAND gate. Built with {0} parts.", used)
+                : current.Finale
+                    ? Loc.F("A program running on a processor you built from a single NAND gate. Built with {0} parts.", used)
                     : Loc.F("Built with {0} parts.", used);
             ShowResult(true, passHeading, body);
             nextButton.IsVisible = NextLesson() is not null;

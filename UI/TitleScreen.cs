@@ -57,7 +57,7 @@ public sealed class TitleScreen : UserControl
             Text = "BYTECPU", FontFamily = Tokens.Display, FontWeight = FontWeight.Bold,
             FontSize = 84, LetterSpacing = 14, Margin = new Thickness(-4, 0, 0, 0),
         };
-        var tagline = new TextBlock { Text = Loc.T("Build a graphics chip from a single NAND gate."), FontSize = 17, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 30) };
+        var tagline = new TextBlock { Text = Loc.T("Build a processor from a single NAND gate."), FontSize = 17, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 30) };
         tagline.Classes.Add("subtitle");
 
         var footer = new StackPanel

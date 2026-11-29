@@ -95,12 +95,9 @@ static partial class De_
         ["Achievements"] = "Erfolge",
         ["Milestones for your progress and for clever or frugal builds, a few of them secret. See them all from the main menu."] =
             "Meilensteine für deinen Fortschritt und für clevere oder sparsame Bauten, ein paar davon geheim. Alle findest du im Hauptmenü.",
-        ["Shaders"] = "Shader",
-        ["In the Graphics chapter and on shader jobs your circuit runs once for every pixel of an 8×8 screen, given that pixel's X and Y. That is exactly what a GPU does, millions of times per frame."] =
-            "Im Kapitel „Grafik“ und bei Shader-Aufträgen läuft deine Schaltung einmal für jedes Pixel eines 8×8-Bildschirms und bekommt dessen X und Y. Genau das macht eine GPU, millionenfach pro Frame.",
         ["Contracts"] = "Aufträge",
-        ["Once the tutorial is done, clients post jobs on the contract board: fridges, coffee machines, lifts, game consoles. Delivered contracts pay credits, and credits raise your rank so bigger clients will hire you."] =
-            "Nach dem Tutorial stellen Kunden Aufträge auf die Auftragstafel: Kühlschränke, Kaffeemaschinen, Aufzüge, Spielkonsolen. Abgelieferte Aufträge bringen Credits, und Credits heben deinen Rang, damit dich größere Kunden engagieren.",
+        ["Once the tutorial is done, clients post jobs on the contract board: fridges, coffee machines, lifts, robots. Delivered contracts pay credits, and credits raise your rank so bigger clients will hire you."] =
+            "Nach dem Tutorial stellen Kunden Aufträge auf die Auftragstafel: Kühlschränke, Kaffeemaschinen, Aufzüge, Roboter. Abgelieferte Aufträge bringen Credits, und Credits heben deinen Rang, damit dich größere Kunden engagieren.",
         ["Press F1 at any time to see every mouse and keyboard control."] = "Drück jederzeit F1, um die gesamte Maus- und Tastatursteuerung zu sehen.",
 
         // ---------- new chip ----------
@@ -168,7 +165,7 @@ static partial class De_
         ["Profit"] = "Gewinn",
         ["No change"] = "Keine Änderung",
         ["Balance {0} cr"] = "Kontostand {0} cr",
-        ["Your GPU is complete"] = "Deine GPU ist fertig",
+        ["Your CPU is complete"] = "Deine CPU ist fertig",
         ["Contract delivered"] = "Auftrag abgeliefert",
         ["Credits earned"] = "Verdiente Credits",
         ["Credits gained over your last build"] = "Credits mehr als bei deinem letzten Bau",
@@ -176,8 +173,8 @@ static partial class De_
             "Dein bester Bau für diesen Auftrag brachte {0} cr. Schlag das mit günstigeren Bauteilen, um mehr zu verdienen.",
         ["Promoted to {0}"] = "Befördert zum {0}",
         ["New clients will hire you now. Check the contract board."] = "Jetzt engagieren dich neue Kunden. Schau auf die Auftragstafel.",
-        ["{0} writes: \"It works. Our own chip, rendering our own frame. Welcome to the team.\""] =
-            "{0} schreibt: „Es funktioniert. Unser eigener Chip rendert unser eigenes Frame. Willkommen im Team.“",
+        ["{0} writes: \"It works. Our own processor, running our own program. Welcome to the team.\""] =
+            "{0} schreibt: „Es funktioniert. Unser eigener Prozessor führt unser eigenes Programm aus. Willkommen im Team.“",
         ["{0} signed off on it."] = "{0} hat es abgenommen.",
         ["Back to the contract board"] = "Zurück zur Auftragstafel",
 

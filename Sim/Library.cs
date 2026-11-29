@@ -40,6 +40,28 @@ public static class Library
     /// Builds a clocked test from one 0/1 pattern per input and a reference model of the device:
     /// given this tick's inputs and the current state, the model returns the outputs and the next state.
     /// </summary>
+    /// <summary>
+    /// Test cases for a level with too many inputs to try them all: the <paramref name="must"/> rows (edge
+    /// cases worth checking every time), then random rows up to <paramref name="count"/>. The seed keeps the
+    /// list the same on every run and every machine.
+    /// </summary>
+    static long[] Cases(int inputs, int count, int seed, params long[] must)
+    {
+        var rows = new List<long>(must.Distinct());
+        ulong x = (ulong)seed;
+        long space = 1L << inputs;
+        while (rows.Count < Math.Min(count, space))
+        {
+            // SplitMix64: fixed here so the cases never change with the .NET version.
+            ulong z = x += 0x9E3779B97F4A7C15;
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+            long r = (long)((z ^ (z >> 31)) % (ulong)space);
+            if (!rows.Contains(r)) rows.Add(r);
+        }
+        return rows.ToArray();
+    }
+
     static SequenceTest Seq(string[] patterns, Func<bool[], int, (bool[] Out, int Next)> model)
     {
         int ticks = patterns[0].Length;

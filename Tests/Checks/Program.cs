@@ -150,6 +150,41 @@ W("acc.Q", "alu.A"); W("IN:N", "alu.B"); W("alu.R", "m.A"); W("IN:N", "m.B"); W(
 W("acc.Q", "z.A"); W("IN:N", "pc.A"); W("pc.PC", "OUT:PC"); W("acc.Q", "OUT:ACC");
 Check("CPU core"); boards["p-cpu"] = board;
 
+// Board jobs for the processor era.
+New("checksum"); Part("sa", "SPLIT4"); Part("sb", "SPLIT4"); Part("j", "JOIN4");
+W("IN:A", "sa.IN"); W("IN:B", "sb.IN"); W("j.OUT", "OUT:C");
+for (int b = 0; b < 4; b++) { Part("x" + b, "XOR"); W("sa.B" + b, $"x{b}.A"); W("sb.B" + b, $"x{b}.B"); W($"x{b}.Y", "j.B" + b); }
+Check("Packet checksum");
+
+New("popcount"); Part("sa", "SPLIT4"); Part("j", "JOIN4"); Part("f", "FULL ADD"); Part("h", "HALF ADD"); Part("x", "XOR"); Part("a", "AND");
+W("IN:A", "sa.IN"); W("sa.B0", "f.A"); W("sa.B1", "f.B"); W("sa.B2", "f.CIN"); W("f.SUM", "h.A"); W("sa.B3", "h.B");
+W("h.SUM", "j.B0"); W("f.COUT", "x.A"); W("h.CARRY", "x.B"); W("x.Y", "j.B1"); W("f.COUT", "a.A"); W("h.CARRY", "a.B"); W("a.Y", "j.B2");
+W("j.OUT", "OUT:N");
+Check("Bit counter");
+
+New("shifter"); Part("j", "JOIN4");
+for (int b = 0; b < 4; b++) { Part("r" + b, "REG"); W($"r{b}.Q", "j.B" + b); if (b > 0) W($"r{b - 1}.Q", $"r{b}.D"); }
+W("IN:IN", "r0.D"); W("j.OUT", "OUT:Q");
+Check("Scrolling ticker");
+
+New("highscore"); Part("one", "NAND"); Part("as", "ADDSUB4"); Part("m", "MUX4");
+W("one.Y", "as.SUB"); W("IN:A", "as.A"); W("IN:B", "as.B"); W("as.C", "m.SEL"); W("IN:B", "m.A"); W("IN:A", "m.B"); W("m.O", "OUT:MAX");
+Check("High-score keeper");
+
+New("distance"); Part("one", "NAND"); Part("ab", "ADDSUB4"); Part("ba", "ADDSUB4"); Part("m", "MUX4");
+W("one.Y", "ab.SUB"); W("one.Y", "ba.SUB"); W("IN:A", "ab.A"); W("IN:B", "ab.B"); W("IN:B", "ba.A"); W("IN:A", "ba.B");
+W("ab.C", "m.SEL"); W("ba.S", "m.A"); W("ab.S", "m.B"); W("m.O", "OUT:D");
+Check("Distance meter");
+
+New("totaliser"); Part("one", "NAND"); Part("acc", "REG4"); Part("add", "ADD4"); Part("m", "MUX4");
+W("one.Y", "acc.LOAD"); W("acc.Q", "add.A"); W("IN:COIN", "add.B"); W("add.S", "m.A"); W("IN:CLEAR", "m.SEL"); W("m.O", "acc.D"); W("acc.Q", "OUT:TOTAL");
+Check("Coin totaliser");
+
+// Every contract on the random board can be reached: what it requires exists, and it isn't a story job.
+foreach (var c in Career.Pool)
+    foreach (var r in c.Requires)
+        if (Library.Levels.All(l => l.Id != r)) { Console.WriteLine($"  {c.Id} requires missing level {r}: FAIL"); fails++; }
+
 // A wire between different widths must not slip through: SPLIT4's B0 into a 4-bit pin reads only bit 0.
 Console.WriteLine($"  width of IN:A on a-add4 = {Evaluator.PinWidth(Library.NewCircuit(L("a-add4")).Nodes.First(), 0, true, L("a-add4"))}");
 

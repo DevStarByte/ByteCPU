@@ -254,5 +254,15 @@ static partial class De_
         ["The client pays the fee as soon as you accept. Your parts are paid from your company's money when you deliver, so cheaper builds keep more. Prices are on the part buttons."] =
             "Der Kunde zahlt das Honorar, sobald du annimmst. Deine Bauteile bezahlst du bei der Lieferung aus der Firmenkasse, mit günstigeren Aufbauten bleibt also mehr übrig. Die Preise stehen auf den Bauteil-Buttons.",
         ["Fee (paid up front)"] = "Honorar (im Voraus bezahlt)",
+
+        // ---- Look inside: your results ----
+        ["Your results"] = "Deine Ergebnisse",
+        ["How it behaves"] = "So verhält es sich",
+        ["All {0} ticks pass"] = "Alle {0} Takte bestanden",
+        ["{0} of {1} ticks pass"] = "{0} von {1} Takten bestanden",
+        ["Built with {0} parts"] = "Gebaut mit {0} Bauteilen",
+        ["Your best: {0} parts"] = "Dein Bestwert: {0} Bauteile",
+        ["Solved with nothing but NAND gates"] = "Nur mit NAND-Gattern gelöst",
+        ["Parts cost {0} cr"] = "Bauteile kosten {0} cr",
     };
 }

@@ -510,6 +510,95 @@ public static class Overlays
     /// The board a part was built on, read-only but live: inputs flip, clocked boards step, and double-clicking
     /// a part inside opens that one too. <paramref name="trail"/> is the path of parts opened so far.
     /// </summary>
+    /// <summary>
+    /// Beside the board when looking inside a part: how that build does on its level's tests (truth table,
+    /// timing diagram or rendered picture), and the player's numbers for it from the tutorial or contract.
+    /// </summary>
+    static Control Results(SaveGame save, Level level, CircuitData board)
+    {
+        var stack = new StackPanel { Spacing = 10 };
+        bool yours = save.Completed.Contains(level.Id) || level.Kind == LevelKind.Workshop;
+        var heading = new TextBlock { Text = Loc.T(yours ? "Your results" : "How it behaves"), FontFamily = Tokens.Display, FontSize = 16, FontWeight = FontWeight.SemiBold };
+        stack.Children.Add(heading);
+
+        var lines = new List<string>();
+        Control? view = null;
+        if (level.Sequence is { } seq)
+        {
+            IReadOnlyDictionary<int, int>? state = null;
+            var got = new bool[seq.Ticks][];
+            for (int t = 0; t < seq.Ticks; t++)
+            {
+                var ev = new Evaluator(board, level, state);
+                got[t] = ev.Run(seq.Inputs[t]);
+                state = ev.NextState();
+            }
+            int pass = Enumerable.Range(0, seq.Ticks).Count(t => got[t].AsSpan().SequenceEqual(seq.Expected[t]));
+            lines.Add(pass == seq.Ticks ? Loc.F("All {0} ticks pass", seq.Ticks) : Loc.F("{0} of {1} ticks pass", pass, seq.Ticks));
+            var wave = new WaveformView();
+            wave.Set(level.Inputs, level.Outputs, seq.Inputs, seq.Expected, got);
+            wave.Revealed = seq.Ticks;
+            view = wave;
+        }
+        else
+        {
+            int n = level.Inputs.Length, total = 1 << n;
+            var ev = new Evaluator(board, level);
+            var rows = Enumerable.Range(0, total).Select(r => Evaluator.Row(r, n)).ToArray();
+            var got = rows.Select(r => ev.Run(r)).ToArray();
+            if (level.Spec is { } spec)
+            {
+                var want = rows.Select(r => spec(r)).ToArray();
+                int pass = Enumerable.Range(0, total).Count(r => got[r].AsSpan().SequenceEqual(want[r]));
+                lines.Add(pass == total ? Loc.F("All {0} cases pass", total) : Loc.F("{0} of {1} cases pass", pass, total));
+                if (level.Screen)
+                    view = new ScreenView { Target = want, Got = got, Reveal = total, Frames = level.Frames };
+                else
+                {
+                    var table = new TruthTable();
+                    table.Set(level.Inputs, level.Outputs, rows, want, got);
+                    table.Revealed = total;
+                    view = table;
+                }
+            }
+            else
+            {
+                var table = new TruthTable();
+                table.Set(level.Inputs, level.Outputs, rows, null, got);
+                view = table;
+            }
+        }
+
+        lines.Add(Loc.F("Built with {0} parts", board.PartCount));
+        if (save.Best.TryGetValue(level.Id, out var best) && best < board.PartCount) lines.Add(Loc.F("Your best: {0} parts", best));
+        if (save.NandOnly.Contains(level.Id)) lines.Add(Loc.T("Solved with nothing but NAND gates"));
+        if (level.Kind == LevelKind.Contract && save.Earnings.TryGetValue(level.Id, out var profit)) lines.Add(Loc.F("Best profit {0} cr", profit));
+        if (level.Kind is LevelKind.Contract or LevelKind.Workshop) lines.Add(Loc.F("Parts cost {0} cr", Career.Cost(board)));
+        foreach (var line in lines)
+        {
+            var t = new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
+            t.Classes.Add("subtitle");
+            stack.Children.Add(t);
+        }
+
+        var box = new DockPanel();
+        DockPanel.SetDock(stack, Dock.Top);
+        box.Children.Add(stack);
+        if (view is not null)
+            box.Children.Add(new ScrollViewer
+            {
+                Margin = new Thickness(0, 12, 0, 0),
+                Content = view,
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            });
+        return new Border
+        {
+            Background = Tokens.BgSidebar, BorderBrush = Tokens.BorderDefault, BorderThickness = new Thickness(1),
+            Padding = new Thickness(14, 12), Child = box,
+        };
+    }
+
     public static Overlay Inside(SaveGame save, IReadOnlyList<string> trail, Action<string> open, Action back)
     {
         string type = trail[^1];
@@ -580,7 +669,13 @@ public static class Overlays
             });
             DockPanel.SetDock(footer, Dock.Bottom);
             layout.Children.Add(footer);
+            var results = Results(save, level, board);
+            results.Width = 330;
+            results.Margin = new Thickness(14, 0, 0, 0);
+            DockPanel.SetDock(results, Dock.Right);
+            layout.Children.Add(results);
             layout.Children.Add(boardBox);
+            width = 1180;
         }
         else
         {

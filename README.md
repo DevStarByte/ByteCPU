@@ -6,7 +6,7 @@ Built with C#, .NET 11 and [Avalonia](https://avaloniaui.net).
 
 ## The game
 
-- **Tutorial.** Nine basics lessons take you from a lone NAND gate to inverters, adders, a selector and a comparator. Every chip you build is added to your parts, and an on-board coach walks you through the first steps.
+- **Tutorial.** Eleven basics lessons take you from a lone NAND gate to inverters, every two-input gate, adders, a selector and a comparator. Every chip you build is added to your parts, and an on-board coach walks you through the first steps.
 - **Contracts.** After the tutorial, clients post jobs on a contract board: fridge door logic, an espresso machine interlock, garage door safety, a drone that flies home, a bank vault and more. Offers are drawn at random from what your rank allows.
 - **Budgets.** Parts cost credits. Stay within the client's budget and you keep the fee minus the cost of your parts. Rebuild a delivered job more cheaply to earn the difference.
 - **Memory.** A second tutorial chapter adds a clock and the REG memory part. Build delay lines, toggles, registers and counters, then take clocked jobs like a metro turnstile, a car's turn signal and a four-phase traffic light. Clocked tests are shown as a timing diagram, tick by tick.

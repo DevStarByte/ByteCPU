@@ -46,6 +46,14 @@ public static class Career
         foreach (var c in Contracts)
             if (save.Completed.Contains(c.Id) && !save.Earnings.ContainsKey(c.Id))
                 save.Earnings[c.Id] = c.Payout;
+        // Lessons added after a save was made (NOR, XNOR): count them as done when a later lesson of the
+        // same chapter is, so finished tutorials don't lock again. They stay open for replay.
+        foreach (var chapter in Lessons.GroupBy(l => l.Chapter))
+        {
+            var list = chapter.ToList();
+            int last = list.FindLastIndex(l => save.Completed.Contains(l.Id));
+            for (int i = 0; i < last; i++) save.Completed.Add(list[i].Id);
+        }
         if (save.BoardSeed == 0) save.BoardSeed = Random.Shared.Next(1, int.MaxValue);
         RefillBoard(save);
     }

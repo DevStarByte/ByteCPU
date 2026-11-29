@@ -47,8 +47,35 @@ public static class Workshop
 
     public static void RegisterAll(SaveGame save)
     {
+        RenameClashes(save);
         foreach (var c in save.CustomChips) Register(c);
     }
+
+    /// <summary>
+    /// A chip saved before a built-in part of the same name existed (NOR, XNOR) gets a free name,
+    /// and every board and chip that uses it follows.
+    /// </summary>
+    static void RenameClashes(SaveGame save)
+    {
+        foreach (var c in save.CustomChips.Where(c => c.Name is "IN" or "OUT" || IsBuiltIn(c.Name)).ToList())
+        {
+            string old = c.Name, name;
+            int n = 2;
+            do
+            {
+                string suffix = " " + n++;
+                name = old[..Math.Min(old.Length, MaxNameLength - suffix.Length)] + suffix;
+            } while (IsBuiltIn(name) || save.CustomChips.Any(o => o.Name == name));
+            c.Name = name;
+            var boards = save.Circuits.Values.Concat(save.CustomChips.Select(o => o.Source));
+            foreach (var node in boards.SelectMany(b => b.Nodes).Where(nd => nd.Type == old)) node.Type = name;
+            foreach (var o in save.CustomChips)
+                for (int i = 0; i < o.Uses.Count; i++) if (o.Uses[i] == old) o.Uses[i] = name;
+            if (save.Circuits.Remove("workshop:" + old, out var own)) save.Circuits["workshop:" + name] = own;
+        }
+    }
+
+    static bool IsBuiltIn(string name) => Library.Chips.TryGetValue(name, out var s) && s.Category != ChipCategory.Custom;
 
     public static void Register(CustomChip c)
     {

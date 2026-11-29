@@ -6,7 +6,7 @@ using ByteGPU.Sim;
 namespace ByteGPU.UI;
 
 /// <summary>
-/// Schematic symbols: ANSI/IEEE distinctive shapes for the gates (AND, NAND, OR, XOR, NOT),
+/// Schematic symbols: ANSI/IEEE distinctive shapes for the gates (AND, NAND, OR, NOR, XOR, XNOR, NOT),
 /// IEC block symbols for composite chips (Σ adders, = comparator, MUX trapezoid) and a
 /// rendered 8x8 preview for shader chips.
 /// </summary>
@@ -18,11 +18,11 @@ public static class Symbols
     public static Size BoxSize(string type) => type switch
     {
         "NOT" => new Size(36, 26),
-        "NAND" or "AND" or "OR" or "XOR" => new Size(46, 40),
+        "NAND" or "AND" or "OR" or "NOR" or "XOR" or "XNOR" => new Size(46, 40),
         _ => new Size(40, 40),
     };
 
-    public static bool IsGateShape(string type) => type is "NOT" or "NAND" or "AND" or "OR" or "XOR";
+    public static bool IsGateShape(string type) => type is "NOT" or "NAND" or "AND" or "OR" or "NOR" or "XOR" or "XNOR";
 
     /// <summary>Where an input lead at height <paramref name="y"/> meets the symbol outline.</summary>
     public static double InputX(string type, Rect b, double y)
@@ -31,7 +31,9 @@ public static class Symbols
         return type switch
         {
             "OR" => b.X + 4 * OrBackDepth(b.Width) * f * (1 - f),
+            "NOR" => b.X + 4 * OrBackDepth(b.Width - Bubble * 2) * f * (1 - f),
             "XOR" => b.X + 4 * OrBackDepth(b.Width - 6) * f * (1 - f),
+            "XNOR" => b.X + 4 * OrBackDepth(b.Width - 6 - Bubble * 2) * f * (1 - f),
             "NOT" => b.X,
             _ => b.X,
         };
@@ -55,9 +57,18 @@ public static class Symbols
             case "OR":
                 ctx.DrawGeometry(fill, pen, Or(b));
                 break;
+            case "NOR":
+                ctx.DrawGeometry(fill, pen, Or(b.WithWidth(b.Width - Bubble * 2)));
+                ctx.DrawEllipse(fill, pen, new Point(b.Right - Bubble, b.Center.Y), Bubble, Bubble);
+                break;
             case "XOR":
                 ctx.DrawGeometry(fill, pen, Or(new Rect(b.X + 6, b.Y, b.Width - 6, b.Height)));
                 ctx.DrawGeometry(null, pen, OrBack(new Rect(b.X, b.Y, b.Width - 6, b.Height)));
+                break;
+            case "XNOR":
+                ctx.DrawGeometry(fill, pen, Or(new Rect(b.X + 6, b.Y, b.Width - 6 - Bubble * 2, b.Height)));
+                ctx.DrawGeometry(null, pen, OrBack(new Rect(b.X, b.Y, b.Width - 6 - Bubble * 2, b.Height)));
+                ctx.DrawEllipse(fill, pen, new Point(b.Right - Bubble, b.Center.Y), Bubble, Bubble);
                 break;
             case "NOT":
                 ctx.DrawGeometry(fill, pen, Triangle(b.WithWidth(b.Width - Bubble * 2)));

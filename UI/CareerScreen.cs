@@ -72,6 +72,8 @@ public sealed class CareerScreen : UserControl
     public void Show(Mode mode)
     {
         body.Children.Clear();
+        statusValue.ClearValue(TextBlock.ForegroundProperty);
+        ToolTip.SetTip(statusValue, null);
         Button? focus = null, fallback = null;
 
         if (mode == Mode.Achievements)
@@ -133,12 +135,14 @@ public sealed class CareerScreen : UserControl
         {
             int credits = Career.Credits(save);
             heading.Text = Loc.T("Contract board");
-            intro.Text = Loc.T("Clients post jobs here and new offers turn up as you deliver. Read the brief, wire up what they need and keep the parts within budget: you're paid the fee minus what the parts cost. Higher ranks bring bigger clients.");
+            intro.Text = Loc.T("Clients post jobs here and new offers turn up as you deliver. Take a job and the client pays the fee up front; the parts you build with are paid from your company's money when you deliver. Give a job back unfinished and you repay the fee. Higher ranks bring bigger clients.");
             statusIcon.Kind = "briefcase";
             statusLabel.Text = save.CompanyName is { Length: > 0 } company
                 ? Loc.F("{0}, {1}", company, Loc.T(Career.RankFor(credits).Title))
                 : Loc.T(Career.RankFor(credits).Title);
-            statusValue.Text = $"{credits} cr";
+            statusValue.Text = $"{Career.Cash(save)} cr";
+            statusValue.Foreground = Career.Cash(save) < 0 ? Tokens.Danger : Tokens.TextPrimary;
+            ToolTip.SetTip(statusValue, Loc.T("Your company's money"));
 
             void Add(WrapPanel panel, Level c)
             {
@@ -223,7 +227,7 @@ public sealed class CareerScreen : UserControl
         var pay = GameScreen.Mono(done && save.Earnings.TryGetValue(level.Id, out var profit) ? Loc.F("{0} cr profit", profit) : $"{level.Payout} cr");
         pay.FontSize = 13;
         pay.Foreground = done ? Tokens.TextMuted : unlocked ? Tokens.Accent : Tokens.TextFaint;
-        string note = done ? Loc.T("Improve it") : unlocked ? Loc.F("budget {0}", level.Budget) : ShortLock(level);
+        string note = done ? Loc.T("Improve it") : save.Accepted.Contains(level.Id) ? Loc.T("In progress") : unlocked ? Loc.T("paid up front") : ShortLock(level);
         var bottom = GameScreen.Row(pay, GameScreen.Meta(note));
         return MakeCard(level, unlocked, top, name, bottom, 262);
     }

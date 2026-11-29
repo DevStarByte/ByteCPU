@@ -248,9 +248,29 @@ public sealed class MainWindow : Window
     void ShowBrief(Level contract)
     {
         if (AskCompanyFirst(() => ShowBrief(contract))) return;
-        bool declinable = save.Board.Contains(contract.Id);
+        bool accepted = save.Accepted.Contains(contract.Id);
+        bool declinable = save.Board.Contains(contract.Id) && !accepted;
         PushOverlay(Overlays.Brief(contract, save,
-            accept: () => Play(contract),
+            accept: () =>
+            {
+                if (!accepted && !save.Completed.Contains(contract.Id))
+                {
+                    Career.Accept(save, contract);
+                    save.Save();
+                    Sound.Play(Sfx.Coin);
+                }
+                Play(contract);
+            },
+            giveBack: accepted
+                ? () =>
+                {
+                    Career.GiveBack(save, contract);
+                    save.Save();
+                    CloseAllOverlays();
+                    Sound.Play(Sfx.Remove);
+                    career.Show(CareerScreen.Mode.Contracts);
+                }
+                : null,
             decline: declinable
                 ? () =>
                 {

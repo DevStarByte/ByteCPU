@@ -42,6 +42,13 @@ public sealed class SaveGame
     /// meant as the player's name in a future ranking.
     /// </summary>
     public string? CompanyName { get; set; }
+    /// <summary>
+    /// The company's money: starting capital, plus every fee clients paid up front, minus the parts of
+    /// every delivery and the fees repaid for jobs given back. Null until it's set up (Career.Migrate).
+    /// </summary>
+    public int? Cash { get; set; }
+    /// <summary>Contracts accepted (fee paid up front) but not delivered yet.</summary>
+    public HashSet<string> Accepted { get; set; } = [];
     /// <summary>Chips the player designed in the workshop.</summary>
     public List<CustomChip> CustomChips { get; set; } = [];
     /// <summary>Unlocked achievements and when.</summary>

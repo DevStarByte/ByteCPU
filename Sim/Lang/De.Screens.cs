@@ -147,14 +147,11 @@ static partial class De_
         // ---------- contract brief ----------
         ["From {0}"] = "Von {0}",
         ["Fee"] = "Honorar",
-        ["Parts budget"] = "Bauteil-Budget",
         ["Your best profit"] = "Dein bester Gewinn",
         ["Rebuild it cheaper"] = "Günstiger neu bauen",
         ["Accept contract"] = "Auftrag annehmen",
         ["Decline offer"] = "Angebot ablehnen",
         ["Back to the board"] = "Zurück zur Tafel",
-        ["You're paid the fee minus what your parts cost. Prices are on the part buttons."] =
-            "Du bekommst das Honorar abzüglich der Bauteilkosten. Die Preise stehen auf den Bauteil-Buttons.",
 
         // ---------- level complete ----------
         ["Tutorial complete"] = "Tutorial abgeschlossen",
@@ -200,8 +197,6 @@ static partial class De_
         ["Basics"] = "Grundlagen",
         ["{0} (after the basics)"] = "{0} (nach den Grundlagen)",
         ["Contract board"] = "Auftragstafel",
-        ["Clients post jobs here and new offers turn up as you deliver. Read the brief, wire up what they need and keep the parts within budget: you're paid the fee minus what the parts cost. Higher ranks bring bigger clients."] =
-            "Hier stellen Kunden Aufträge ein, und mit jeder Lieferung kommen neue Angebote. Lies das Briefing, verdrahte, was gebraucht wird, und bleib im Bauteil-Budget: Du bekommst das Honorar abzüglich der Bauteilkosten. Höhere Ränge bringen größere Kunden.",
         ["Featured"] = "Empfohlen",
         ["Offers"] = "Angebote",
         ["No new offers right now. Deliver more jobs or rank up and clients will get in touch."] =
@@ -211,7 +206,6 @@ static partial class De_
         ["Builds {0}"] = "Baut {0}",
         ["{0} cr profit"] = "{0} cr Gewinn",
         ["Improve it"] = "Verbessern",
-        ["budget {0}"] = "Budget {0}",
         ["Needs earlier jobs"] = "Braucht frühere Aufträge",
         ["Locked"] = "Gesperrt",
         ["Secret"] = "Geheim",
@@ -242,5 +236,23 @@ static partial class De_
         ["Company"] = "Firma",
         ["Rename"] = "Umbenennen",
         ["{0}, {1}"] = "{0}, {1}",
+
+        // ---- Company money: fees up front, parts paid on delivery ----
+        ["Clients post jobs here and new offers turn up as you deliver. Take a job and the client pays the fee up front; the parts you build with are paid from your company's money when you deliver. Give a job back unfinished and you repay the fee. Higher ranks bring bigger clients."] =
+            "Hier stellen Kunden Aufträge ein, und mit jeder Lieferung kommen neue Angebote. Nimmst du einen Auftrag an, zahlt der Kunde das Honorar sofort; die Bauteile bezahlst du bei der Lieferung aus der Firmenkasse. Gibst du einen Auftrag unfertig zurück, zahlst du das Honorar zurück. Höhere Ränge bringen größere Kunden.",
+        ["Your company's money"] = "Das Geld deiner Firma",
+        ["In progress"] = "In Arbeit",
+        ["paid up front"] = "Vorauszahlung",
+        ["Your money"] = "Deine Kasse",
+        ["Continue the job"] = "Auftrag fortsetzen",
+        ["Accept contract (+{0} cr now)"] = "Auftrag annehmen (+{0} cr sofort)",
+        ["Give the job back (repay {0} cr)"] = "Auftrag zurückgeben ({0} cr zurückzahlen)",
+        ["You've delivered this one. A cheaper build raises your best profit, which counts toward your rank. It costs nothing to try."] =
+            "Diesen Auftrag hast du schon geliefert. Ein günstigerer Aufbau erhöht deinen besten Gewinn, und der zählt für deinen Rang. Ausprobieren kostet nichts.",
+        ["The client has paid the fee. Your parts are paid from your company's money when you deliver. Give the job back and you repay the fee."] =
+            "Der Kunde hat das Honorar bezahlt. Deine Bauteile bezahlst du bei der Lieferung aus der Firmenkasse. Gibst du den Auftrag zurück, zahlst du das Honorar zurück.",
+        ["The client pays the fee as soon as you accept. Your parts are paid from your company's money when you deliver, so cheaper builds keep more. Prices are on the part buttons."] =
+            "Der Kunde zahlt das Honorar, sobald du annimmst. Deine Bauteile bezahlst du bei der Lieferung aus der Firmenkasse, mit günstigeren Aufbauten bleibt also mehr übrig. Die Preise stehen auf den Bauteil-Buttons.",
+        ["Fee (paid up front)"] = "Honorar (im Voraus bezahlt)",
     };
 }

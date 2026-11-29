@@ -47,7 +47,7 @@ public static class Achievements
         new("it-moves", "It moves!", "Deliver the animated title for Lumen Games.", "film", s => Done(s, "anim-final")),
 
         // Skill
-        new("under-budget", "Thrifty", "Deliver a contract using at most half of its parts budget.", "banknote"),
+        new("under-budget", "Thrifty", "Deliver a contract with parts costing at most a tenth of its fee.", "banknote"),
         new("back-for-more", "Back for more", "Rebuild a delivered contract more cheaply and earn the difference.", "history"),
         new("pure-nand", "NAND purist", "Deliver a contract built from nothing but NAND gates.", "gem", Hidden: true),
         new("nand-scholar", "Madness", "Finish every tutorial lesson using nothing but NAND gates (plus the clock: a REG or a CLK).", "gem",

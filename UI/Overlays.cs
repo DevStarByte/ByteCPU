@@ -616,7 +616,7 @@ public static class Overlays
 
     // ---------- contract brief ----------
 
-    public static Overlay Brief(Level c, SaveGame save, Action accept, Action? decline, Action back)
+    public static Overlay Brief(Level c, SaveGame save, Action accept, Action? giveBack, Action? decline, Action back)
     {
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
         header.Children.Add(new Border { Margin = new Thickness(0, 0, 14, 0), Child = CareerScreen.Monogram(c.Client!, 44) });
@@ -658,13 +658,15 @@ public static class Overlays
         {
             Orientation = Orientation.Horizontal,
             Spacing = 36,
-            Children = { Money("Fee", $"{c.Payout} cr", Tokens.Accent), Money("Parts budget", $"{c.Budget} cr", Tokens.TextPrimary) },
+            Children = { Money("Fee", $"{c.Payout} cr", Tokens.Accent), Money("Your money", $"{Career.Cash(save)} cr", Career.Cash(save) < 0 ? Tokens.Danger : Tokens.TextPrimary) },
         };
         if (save.Earnings.TryGetValue(c.Id, out var best)) pay.Children.Add(Money("Your best profit", $"{best} cr", Tokens.TextSecondary));
 
         bool delivered = save.Completed.Contains(c.Id);
+        bool accepted = save.Accepted.Contains(c.Id);
         var menu = new MenuList(compact: true) { Margin = new Thickness(-18, 2, -18, 0) };
-        menu.Add(delivered ? Loc.T("Rebuild it cheaper") : Loc.T("Accept contract"), accept, "Enter");
+        menu.Add(delivered ? Loc.T("Rebuild it cheaper") : accepted ? Loc.T("Continue the job") : Loc.F("Accept contract (+{0} cr now)", c.Payout), accept, "Enter");
+        if (giveBack is not null) menu.Add(Loc.F("Give the job back (repay {0} cr)", c.Payout), giveBack);
         if (decline is not null) menu.Add(Loc.T("Decline offer"), decline);
         menu.Add(Loc.T("Back to the board"), back, "Esc");
 
@@ -675,7 +677,11 @@ public static class Overlays
             Body(Loc.T(c.Description)),
             new StackPanel { Spacing = 4, Children = { Pins("Inputs", c.Inputs), Pins("Outputs", c.Outputs) } },
             pay,
-            Body(Loc.T("You're paid the fee minus what your parts cost. Prices are on the part buttons.")),
+            Body(Loc.T(delivered
+                ? "You've delivered this one. A cheaper build raises your best profit, which counts toward your rank. It costs nothing to try."
+                : accepted
+                    ? "The client has paid the fee. Your parts are paid from your company's money when you deliver. Give the job back and you repay the fee."
+                    : "The client pays the fee as soon as you accept. Your parts are paid from your company's money when you deliver, so cheaper builds keep more. Prices are on the part buttons.")),
             menu);
         return new Overlay(card, menu.FocusFirst);
     }
@@ -747,10 +753,10 @@ public static class Overlays
                 Spacing = 4,
                 Children =
                 {
-                    Line("Fee", $"{r.Level.Payout} cr", Tokens.TextPrimary),
+                    Line("Fee (paid up front)", $"{r.Level.Payout} cr", Tokens.TextPrimary),
                     Line(Loc.F("Parts ({0})", r.Parts), $"-{r.Cost} cr", Tokens.TextSecondary),
                     rule,
-                    Line("Profit", $"{r.Profit} cr", Tokens.Accent, bold: true),
+                    Line("Profit", $"{r.Profit} cr", r.Profit < 0 ? Tokens.Danger : Tokens.Accent, bold: true),
                 },
             },
         };
@@ -770,7 +776,7 @@ public static class Overlays
             FontFamily = Tokens.Mono, FontSize = 34, FontWeight = FontWeight.Bold,
             Foreground = earned > 0 ? Tokens.Accent : Tokens.TextMuted,
         };
-        var balance = GameScreen.Meta(earned > 0 ? "" : Loc.F("Balance {0} cr", r.CreditsAfter));
+        var balance = GameScreen.Meta(earned > 0 ? "" : Loc.F("Balance {0} cr", r.Cash));
         if (earned > 0)
         {
             var started = DateTime.UtcNow;
@@ -785,7 +791,7 @@ public static class Overlays
                 if (t >= 1)
                 {
                     timer.Stop();
-                    balance.Text = Loc.F("Balance {0} cr", r.CreditsAfter);
+                    balance.Text = Loc.F("Balance {0} cr", r.Cash);
                 }
             };
             DispatcherTimer.RunOnce(timer.Start, TimeSpan.FromMilliseconds(500));

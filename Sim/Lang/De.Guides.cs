@@ -209,8 +209,6 @@ static partial class De_
             "Zwei Zahlen sind gleich, wenn jedes ihrer Bits übereinstimmt: A0 mit B0, A1 mit B1 und A2 mit B2.",
         ["You already have a one-bit equality check: XNOR. Check each pair of bits, then make sure all three checks say yes."] =
             "Du hast schon eine Gleichheitsprüfung für ein Bit: XNOR. Prüf jedes Bitpaar und sorg dann dafür, dass alle drei Prüfungen Ja sagen.",
-        ["This is the last lesson of the basics. Finish it and the contract board opens: real clients with real budgets."] =
-            "Das ist die letzte Lektion der Grundlagen. Schließ sie ab, und die Auftragstafel öffnet sich: echte Kunden mit echten Budgets.",
         ["Three XNORs, one per pair of bits."] = "Drei XNORs, eins pro Bitpaar.",
         ["Two ANDs combine three results: (x AND y) AND z."] = "Zwei ANDs verknüpfen drei Ergebnisse: (x AND y) AND z.",
         ["Watch the wiring: A0 pairs with B0, not with A1."] = "Achte auf die Verdrahtung: A0 gehört zu B0, nicht zu A1.",
@@ -444,5 +442,7 @@ static partial class De_
         ["Is the pixel at X = 2, Y = 0 lit in the target?"] = "Leuchtet das Pixel bei X = 2, Y = 0 im Zielbild?",
         ["X = 2 has X1 = 1 and Y = 0 has Y1 = 0. They differ, so XOR gives 1."] =
             "X = 2 hat X1 = 1 und Y = 0 hat Y1 = 0. Sie unterscheiden sich, also ergibt XOR 1.",
+        ["This is the last lesson of the basics. Finish it and the contract board opens: real clients who pay up front."] =
+            "Das ist die letzte Lektion der Grundlagen. Schaffst du sie, öffnet sich die Auftragstafel: echte Kunden, die im Voraus zahlen.",
     };
 }

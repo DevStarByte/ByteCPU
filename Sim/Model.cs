@@ -127,7 +127,7 @@ public sealed class Level
     public int MinCredits { get; init; }
     /// <summary>Contracts that must be finished first (e.g. the chips a job builds on).</summary>
     public string[] Requires { get; init; } = [];
-    /// <summary>Contracts: the most the parts may cost. Over budget, the client refuses delivery.</summary>
+    /// <summary>Contracts: what a sensible build costs. No longer enforced (any build is accepted); kept as a yardstick.</summary>
     public int Budget { get; init; }
     /// <summary>Contracts: part of the fixed storyline (always offered in order) rather than the random board.</summary>
     public bool Story { get; init; }

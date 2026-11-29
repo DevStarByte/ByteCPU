@@ -30,7 +30,38 @@ public static class Career
     public static bool TutorialDone(ISet<string> completed) =>
         Lessons.Where(l => l.Chapter == "Basics").All(l => completed.Contains(l.Id));
 
-    public static int Credits(SaveGame save) => save.Earnings.Values.Sum();
+    /// <summary>Credits earned for the rank: the best profit on each delivered job (a loss counts as 0).</summary>
+    public static int Credits(SaveGame save) => save.Earnings.Values.Sum(v => Math.Max(0, v));
+
+    /// <summary>What a new company starts with.</summary>
+    public const int StartCapital = 100;
+
+    public static int Cash(SaveGame save) => save.Cash ?? StartCapital;
+
+    /// <summary>Take the job: the client pays the fee up front.</summary>
+    public static void Accept(SaveGame save, Level c)
+    {
+        if (save.Completed.Contains(c.Id) || !save.Accepted.Add(c.Id)) return;
+        save.Cash = Cash(save) + c.Payout;
+    }
+
+    /// <summary>Hand an accepted job back unfinished: the fee goes back to the client and the offer leaves the board.</summary>
+    public static void GiveBack(SaveGame save, Level c)
+    {
+        if (!save.Accepted.Remove(c.Id)) return;
+        save.Cash = Cash(save) - c.Payout;
+        if (save.Board.Contains(c.Id)) Decline(save, c);
+    }
+
+    /// <summary>
+    /// A first delivery: the parts are paid from the company's money. A job started without accepting it
+    /// first (from the sidebar) gets its fee now.
+    /// </summary>
+    public static void PayDelivery(SaveGame save, Level c, int partsCost)
+    {
+        int fee = save.Accepted.Remove(c.Id) ? 0 : c.Payout;
+        save.Cash = Cash(save) + fee - partsCost;
+    }
 
     public const int MinCompanyName = 2, MaxCompanyName = 24;
 
@@ -73,6 +104,9 @@ public static class Career
             for (int i = 0; i < last; i++) save.Completed.Add(list[i].Id);
         }
         if (save.BoardSeed == 0) save.BoardSeed = Random.Shared.Next(1, int.MaxValue);
+        // Saves from before company money: start with the capital plus everything earned so far.
+        save.Cash ??= StartCapital + Credits(save);
+        save.Accepted.RemoveWhere(save.Completed.Contains);
         RefillBoard(save);
     }
 

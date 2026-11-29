@@ -15,7 +15,7 @@ namespace ByteGPU.UI;
 /// <summary>Result of a passed level, for the level-complete screen.</summary>
 /// <param name="PreviousProfit">Best profit before this delivery, if the contract was delivered before.</param>
 public sealed record LevelPassed(Level Level, int Parts, bool FirstClear, int CreditsBefore, int CreditsAfter,
-    int Cost = 0, int Profit = 0, int? PreviousProfit = null);
+    int Cost = 0, int Profit = 0, int? PreviousProfit = null, int Cash = 0);
 
 /// <summary>
 /// The play screen in the ByteOracle layout: sidebar (wordmark, levels, campaign card), centre (breadcrumb bar,
@@ -1094,7 +1094,7 @@ public sealed class GameScreen : UserControl
         if (level.Kind == LevelKind.Contract)
         {
             chips.Children.Add(Chip(Loc.F("Pays {0} cr", level.Payout)));
-            chips.Children.Add(Chip(Loc.F("Parts budget {0} cr", level.Budget)));
+            chips.Children.Add(Chip(save.Accepted.Contains(level.Id) ? Loc.T("Fee paid up front") : Loc.T("Paid when you take it")));
             if (save.Earnings.TryGetValue(level.Id, out var earned)) chips.Children.Add(Chip(Loc.F("Best profit {0} cr", earned)));
         }
         if (level.Unlocks is not null) chips.Children.Add(Chip(Loc.F("Unlocks {0}", level.Unlocks)));
@@ -1247,7 +1247,7 @@ public sealed class GameScreen : UserControl
         var next = Career.NextRank(credits);
         rankTitle.Text = Loc.T(rank.Title);
         creditsText.Text = $"{credits} cr";
-        solvedMeta.Text = save.CompanyName is { Length: > 0 } company ? $"{company}, {credits} cr" : $"{Loc.T(rank.Title)}, {credits} cr";
+        solvedMeta.Text = save.CompanyName is { Length: > 0 } company ? $"{company}, {Career.Cash(save)} cr" : $"{Loc.T(rank.Title)}, {credits} cr";
         campaignBar.Value = next is null ? 1 : (double)(credits - rank.Credits) / (next.Credits - rank.Credits);
         nextRankText.Text = next is null ? Loc.T("Top rank reached") : Loc.F("{0} at {1} cr", Loc.T(next.Title), next.Credits);
         // In the tutorial the card tracks lessons; everywhere else it tracks rank.
@@ -1416,8 +1416,8 @@ public sealed class GameScreen : UserControl
         if (current.Kind == LevelKind.Contract)
         {
             int cost = Career.Cost(canvas.Circuit);
-            readCost.Text = $"{cost}/{current.Budget} cr";
-            readCost.Foreground = cost > current.Budget ? Tokens.Danger : Tokens.TextSecondary;
+            readCost.Text = $"{cost} cr";
+            readCost.Foreground = cost > current.Payout ? Tokens.Danger : Tokens.TextSecondary;
         }
         else if (current.Kind == LevelKind.Workshop)
         {
@@ -1674,25 +1674,18 @@ public sealed class GameScreen : UserControl
     }
 
     /// <summary>
-    /// The end of every test run: checks the budget, pays out and saves on success,
-    /// or explains what went wrong.
+    /// The end of every test run: pays out and saves on success, or explains what went wrong.
     /// </summary>
     void Deliver(bool allPass, bool cycle, string passHeading, Action restore, Action showFailure)
     {
         int cost = Career.Cost(canvas.Circuit);
-        bool overBudget = current.Kind == LevelKind.Contract && cost > current.Budget;
-        Sound.Play(allPass && !overBudget ? Sfx.Pass : Sfx.Fail);
+        Sound.Play(allPass ? Sfx.Pass : Sfx.Fail);
 
-        if (allPass && overBudget)
-        {
-            restore();
-            ShowResult(false, Loc.T("Over budget"),
-                Loc.F("Every case passes, but the parts cost {0} cr and {1} only budgeted {2} cr. Use fewer or cheaper parts, then run the tests again.", cost, current.Client, current.Budget));
-        }
-        else if (allPass)
+        if (allPass)
         {
             int creditsBefore = Career.Credits(save);
             bool firstClear = save.Completed.Add(current.Id);
+            if (firstClear && current.Kind == LevelKind.Contract) Career.PayDelivery(save, current, cost);
             int profit = current.Payout - cost;
             int? previousProfit = save.Earnings.TryGetValue(current.Id, out var prev) ? prev : null;
             if (current.Kind == LevelKind.Contract && (previousProfit is null || profit > previousProfit))
@@ -1717,7 +1710,7 @@ public sealed class GameScreen : UserControl
             restore();
             BuildNav();
             readBest.Text = save.Best[current.Id].ToString();
-            Passed?.Invoke(new LevelPassed(current, used, firstClear, creditsBefore, Career.Credits(save), cost, profit, previousProfit));
+            Passed?.Invoke(new LevelPassed(current, used, firstClear, creditsBefore, Career.Credits(save), cost, profit, previousProfit, Career.Cash(save)));
 
             Achievements.Evaluate(save);
             if (beatOwnBest) Achievements.Unlock(save, "refactor");
@@ -1725,7 +1718,7 @@ public sealed class GameScreen : UserControl
             {
                 if (!failedRun) Achievements.Unlock(save, "first-try");
                 if (DateTime.Now.Hour < 5) Achievements.Unlock(save, "night-shift");
-                if (cost * 2 <= current.Budget) Achievements.Unlock(save, "under-budget");
+                if (cost * 10 <= current.Payout) Achievements.Unlock(save, "under-budget");
                 if (previousProfit is { } before && profit > before) Achievements.Unlock(save, "back-for-more");
                 if (parts.Count > 0 && nandOnly) Achievements.Unlock(save, "pure-nand");
             }
@@ -1737,6 +1730,6 @@ public sealed class GameScreen : UserControl
                 Loc.T("A trace feeds back into its own chain without passing through a memory part, so the output never settles. Remove that trace, or put a REG in the loop."));
         }
         else showFailure();
-        if (!allPass || overBudget) failedRun = true;
+        if (!allPass) failedRun = true;
     }
 }

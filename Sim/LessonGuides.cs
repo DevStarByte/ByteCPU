@@ -196,7 +196,7 @@ public static class LessonGuides
             [
                 "Two numbers are equal when every one of their bits matches: A0 with B0, A1 with B1 and A2 with B2.",
                 "You already have a one-bit equality check: XNOR. Check each pair of bits, then make sure all three checks say yes.",
-                "This is the last lesson of the basics. Finish it and the contract board opens: real clients with real budgets.",
+                "This is the last lesson of the basics. Finish it and the contract board opens: real clients who pay up front.",
             ],
             [
                 "Three XNORs, one per pair of bits.",

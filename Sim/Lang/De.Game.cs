@@ -65,7 +65,6 @@ static partial class De_
         ["Free build"] = "Freies Bauen",
         ["From {0}"] = "Von {0}",
         ["Pays {0} cr"] = "Zahlt {0} cr",
-        ["Parts budget {0} cr"] = "Bauteilbudget {0} cr",
         ["Best profit {0} cr"] = "Bester Gewinn {0} cr",
         ["Unlocks {0}"] = "Schaltet {0} frei",
         ["{0} in, {1} out"] = "{0} ein, {1} aus",
@@ -121,8 +120,6 @@ static partial class De_
         ["{0} of {1} ticks match"] = "{0} von {1} Takten stimmen",
         ["Wrong ticks are marked red in the timing diagram. The first one:"] = "Falsche Takte sind im Zeitverlauf rot markiert. Der erste:",
         ["tick {0}: {1}\nwanted  {2}\nyours   {3}"] = "Takt {0}: {1}\nsoll    {2}\nist     {3}",
-        ["Over budget"] = "Budget überschritten",
-        ["Every case passes, but the parts cost {0} cr and {1} only budgeted {2} cr. Use fewer or cheaper parts, then run the tests again."] = "Alle Fälle bestehen, aber die Bauteile kosten {0} cr und {1} hat nur {2} cr eingeplant. Nimm weniger oder billigere Bauteile und starte die Tests erneut.",
         ["{0} is now in your parts. Built with {1} parts."] = "{0} ist jetzt bei deinen Bauteilen. Gebaut mit {1} Bauteilen.",
         ["A full RGB frame, rendered by a GPU you built from a single NAND gate. Built with {0} parts."] = "Ein kompletter RGB-Frame, gerendert von einer GPU, die du aus einem einzigen NAND-Gatter gebaut hast. Gebaut mit {0} Bauteilen.",
         ["Built with {0} parts."] = "Gebaut mit {0} Bauteilen.",
@@ -146,5 +143,7 @@ static partial class De_
             "Alle Bauteile stehen fest. Noch ein Schritt lässt den Takt weiterlaufen.",
         ["Every part has settled: this is what the board shows."] =
             "Alle Bauteile stehen fest: So sieht die Platine am Ende aus.",
+        ["Fee paid up front"] = "Honorar im Voraus bezahlt",
+        ["Paid when you take it"] = "Wird bei Annahme bezahlt",
     };
 }

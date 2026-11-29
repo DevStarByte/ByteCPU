@@ -41,6 +41,17 @@ public sealed class TruthTable : Control
     }
     int revealed;
 
+    /// <summary>
+    /// Results-only tables (sandbox, workshop): rows whose outputs are shown, for the run through every
+    /// input. Everything is shown when no run is going.
+    /// </summary>
+    public int ResultsUpTo
+    {
+        get => resultsUpTo;
+        set { resultsUpTo = value; InvalidateVisual(); }
+    }
+    int resultsUpTo = int.MaxValue;
+
     public int LiveRow
     {
         get => liveRow;
@@ -113,7 +124,7 @@ public sealed class TruthTable : Control
         for (int r = 0; r < ins.Length; r++)
         {
             double y = HeaderH + r * RowH;
-            bool shown = resultsOnly || r < revealed;
+            bool shown = resultsOnly ? r < resultsUpTo : r < revealed;
             bool pass = resultsOnly || !shown || want[r].AsSpan().SequenceEqual(got[r]);
             var row = new Rect(0, y, width, RowH);
             if (r == liveRow)

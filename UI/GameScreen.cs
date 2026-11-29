@@ -104,6 +104,8 @@ public sealed class GameScreen : UserControl
     /// <summary>A test run on this level has failed since it was opened (for "Measure twice").</summary>
     bool failedRun;
     readonly Button runButton = IconButton("play", Loc.T("Run tests"), "primary");
+    /// <summary>Sandbox and workshop: play every input combination through the board, without pass or fail.</summary>
+    readonly Button sweepButton = IconButton("play", Loc.T("Run all inputs"), "primary");
     readonly Button clearButton = IconButton("trash-2", Loc.T("Clear board"), "danger");
     /// <summary>Cycles test playback speed; also works mid-run (Skip jumps to the result).</summary>
     readonly Button speedButton = new() { Padding = new Thickness(10, 0), MinWidth = 52 };
@@ -216,6 +218,8 @@ public sealed class GameScreen : UserControl
         canvas.PlacingChanged += AdvanceCoach;
         canvas.CircuitChanged += AdvanceCoach;
         runButton.Click += (_, _) => RunTests();
+        sweepButton.Click += (_, _) => RunAllInputs();
+        ToolTip.SetTip(sweepButton, Loc.T("Feed every input combination through your circuit and fill in its truth table"));
         clearButton.Click += (_, _) => Restart();
         nextButton.Click += (_, _) => NextLevel();
         LoadLevel(Library.Levels[0]);
@@ -1021,7 +1025,7 @@ public sealed class GameScreen : UserControl
             Sound.Play(Sfx.UiBack);
             WorkshopRequested?.Invoke();
         };
-        var buttons = new WrapPanel { Orientation = Orientation.Horizontal, Children = { runButton, saveChipButton, speedButton, clearButton, chipsButton } };
+        var buttons = new WrapPanel { Orientation = Orientation.Horizontal, Children = { runButton, sweepButton, saveChipButton, speedButton, clearButton, chipsButton } };
         foreach (var b in buttons.Children) b.Margin = new Thickness(0, 0, 8, 8);
 
         return new Border
@@ -1102,7 +1106,7 @@ public sealed class GameScreen : UserControl
 
         // Widen the inspector so wide truth tables (long pin names) fit.
         bool workshop = level.Kind == LevelKind.Workshop;
-        double tableWidth = level.Screen || level.IsSandbox ? 0 : TruthTable.NaturalWidth(level.Inputs, level.Outputs, workshop) + 58;
+        double tableWidth = level.Screen ? 0 : TruthTable.NaturalWidth(level.Inputs, level.Outputs, workshop || level.IsSandbox) + 58;
         inspectorColumn.Width = new GridLength(Math.Clamp(tableWidth, 360, 540));
 
         coach = save.Completed.Contains(level.Id) ? null : Coaching.For(level.Id);
@@ -1115,7 +1119,8 @@ public sealed class GameScreen : UserControl
         resultPanel.IsVisible = false;
         StopClock();
         runButton.IsVisible = level.HasTests;
-        speedButton.IsVisible = level.HasTests;
+        sweepButton.IsVisible = workshop || level.IsSandbox;
+        speedButton.IsVisible = level.HasTests || workshop || level.IsSandbox;
         wavePanel.IsVisible = level.IsSequential;
         screen.Frames = level.Frames;
         screen.Frame = 0;
@@ -1127,7 +1132,7 @@ public sealed class GameScreen : UserControl
         guideButton.IsVisible = LessonGuides.For(level.Id) is not null;
         chipsButton.IsVisible = workshop;
         screenPanel.IsVisible = level.Screen;
-        tablePanel.IsVisible = !level.Screen && (level.Spec is not null || workshop);
+        tablePanel.IsVisible = !level.Screen && (level.Spec is not null || workshop || level.IsSandbox);
 
         BuildNav();
         BuildParts(available);
@@ -1431,9 +1436,9 @@ public sealed class GameScreen : UserControl
         {
             readPass.Text = Loc.T("no tests");
             canvas.ShowWanted = false;
-            if (current.Kind == LevelKind.Workshop)
+            if (current.Kind == LevelKind.Workshop || current.IsSandbox)
             {
-                // The workshop shows what the chip does right now, for every input combination.
+                // Workshop and sandbox show what the board does right now, for every input combination.
                 int n = current.Inputs.Length;
                 // With memory on the board, the table shows what happens for what's stored right now.
                 var ev = new Evaluator(canvas.Circuit, current, canvas.State);
@@ -1521,13 +1526,16 @@ public sealed class GameScreen : UserControl
         running = on;
         canvas.Locked = on;
         runButton.IsEnabled = !on;
+        sweepButton.IsEnabled = !on;
         clearButton.IsEnabled = !on;
         clockBar.IsEnabled = !on;
+        debugBar.IsEnabled = !on;
     }
 
     void CancelRun()
     {
         runId++;
+        table.ResultsUpTo = int.MaxValue;
         SetRunning(false);
         revealed = 0;
     }
@@ -1536,6 +1544,68 @@ public sealed class GameScreen : UserControl
     /// Plays every test case through the board (inputs flip, signals flow) while results fill in
     /// case by case; the verdict appears only when the run is complete.
     /// </summary>
+    /// <summary>
+    /// Sandbox and workshop: like a test run, but there's nothing to pass. Every input combination plays
+    /// through the board while its truth-table row fills in; then a summary of what each output did.
+    /// </summary>
+    async void RunAllInputs()
+    {
+        if (running || current.HasTests) return;
+        StopClock();
+        canvas.DebugStep = null;
+        int id = ++runId;
+        int n = current.Inputs.Length, total = 1 << n;
+        var before = canvas.LiveInputs.ToArray();
+        var ev = new Evaluator(canvas.Circuit, current, canvas.State);
+        var rows = Enumerable.Range(0, total).Select(r => Evaluator.Row(r, n)).ToArray();
+        var outs = rows.Select(r => ev.Run(r)).ToArray();
+        bool loop = ev.HasCycle;
+        int Step() => save.Settings.RunSpeed switch
+        {
+            1 => Math.Clamp(800 / total, 12, 110),
+            2 => 0,
+            3 => Math.Clamp(4800 / total, 60, 640),
+            _ => Math.Clamp(2400 / total, 30, 320),
+        };
+
+        SetRunning(true);
+        canvas.PlacingType = null;
+        ShowResult(true, Loc.T("Running all inputs"), Loc.F("Feeding all {0} input combinations through your circuit.", total));
+        // Fill the table from this run's results, so the table and the summary always agree.
+        table.Set(current.Inputs, current.Outputs, rows, null, outs);
+        tableMeta.Text = Loc.F("{0} rows", total);
+        table.ResultsUpTo = 0;
+        int batch = Math.Max(1, (int)Math.Ceiling(total / 80.0));
+        for (int r = 0; r < total; r += batch)
+        {
+            if (Step() == 0) break; // instant: show everything at once
+            int shown = Math.Min(total, r + batch);
+            canvas.SetInputs(rows[shown - 1]);
+            table.ResultsUpTo = shown;
+            Sound.Play(Sfx.CasePass, 25);
+            await Task.Delay(Step());
+            if (id != runId) return; // level changed or run cancelled
+        }
+        table.ResultsUpTo = int.MaxValue;
+        SetRunning(false);
+        canvas.SetInputs(before);
+        Sound.Play(Sfx.Pass);
+
+        // What each output did across all the rows, so the result reads without scanning the table.
+        var lines = current.Outputs.Select((name, k) =>
+        {
+            int ones = outs.Count(o => o[k]);
+            return ones == 0 ? Loc.F("{0} is always 0", name)
+                : ones == total ? Loc.F("{0} is always 1", name)
+                : Loc.F("{0} is 1 in {1} of {2} rows", name, ones, total);
+        });
+        ShowResult(true, Loc.F("All {0} combinations done", total),
+            loop
+                ? Loc.T("Part of the board loops back on itself without memory, so some outputs never settle. The table shows where they ended up.")
+                : Loc.T("The truth table shows what your circuit outputs for each one."),
+            string.Join("\n", lines));
+    }
+
     async void RunTests()
     {
         if (!current.HasTests || running) return;

@@ -145,5 +145,19 @@ static partial class De_
             "Alle Bauteile stehen fest: So sieht die Platine am Ende aus.",
         ["Fee paid up front"] = "Honorar im Voraus bezahlt",
         ["Paid when you take it"] = "Wird bei Annahme bezahlt",
+
+        // ---- Run all inputs (sandbox and workshop) ----
+        ["Run all inputs"] = "Alle Eingänge durchspielen",
+        ["Feed every input combination through your circuit and fill in its truth table"] =
+            "Spiel jede Kombination der Eingänge durch deine Schaltung und füll ihre Wahrheitstabelle aus",
+        ["Running all inputs"] = "Alle Eingänge werden durchgespielt",
+        ["All {0} combinations done"] = "Alle {0} Kombinationen durchgespielt",
+        ["{0} is always 0"] = "{0} ist immer 0",
+        ["{0} is always 1"] = "{0} ist immer 1",
+        ["{0} is 1 in {1} of {2} rows"] = "{0} ist in {1} von {2} Zeilen 1",
+        ["Part of the board loops back on itself without memory, so some outputs never settle. The table shows where they ended up."] =
+            "Ein Teil der Platine führt ohne Speicher auf sich selbst zurück, deshalb kommen manche Ausgänge nie zur Ruhe. Die Tabelle zeigt, wo sie gelandet sind.",
+        ["The truth table shows what your circuit outputs for each one."] =
+            "Die Wahrheitstabelle zeigt, was deine Schaltung bei jeder davon ausgibt.",
     };
 }

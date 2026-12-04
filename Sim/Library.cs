@@ -24,6 +24,9 @@ public static class Library
                 Eval = i => [i[0] == i[3] && i[1] == i[4] && i[2] == i[5]], Category = ChipCategory.Routing },
 
         // Buses: splitting a 4-bit bus into its wires and joining wires into a bus. They're only wiring, so they're free.
+        // A steady 1, for an input that should always be on (an unwired input already reads 0). Free, like a wire.
+        new() { Name = "HIGH", Summary = "Always 1. Wire it to an input that should stay on, like a LOAD that stores on every tick. An input with nothing wired to it reads 0.", Cost = 0,
+                Inputs = [], Outputs = ["Y"], Eval = _ => [true], Category = ChipCategory.Routing },
         new() { Name = "SPLIT4", Summary = "Splits a 4-bit bus into its four wires: B0 is the low bit (worth 1), B3 the high bit (worth 8).", Cost = 0,
                 Inputs = ["IN"], InWidths = [4], Outputs = Pins("B", 4), Eval = i => i, Category = ChipCategory.Routing },
         new() { Name = "JOIN4", Summary = "Joins four wires into a 4-bit bus: B0 is the low bit (worth 1), B3 the high bit (worth 8).", Cost = 0,
@@ -540,18 +543,18 @@ public static class Library
             Client = "Arcadia Pinball", Contact = "Bea Lindqvist, cabinet hardware", Payout = 650, MinCredits = 1400, Requires = ["a-sub", "u-mux4"],
             Inputs = ["A", "B"], InputWidths = [4, 4], Outputs = ["MAX"], OutputWidths = [4],
             Spec = i => B4(Math.Max(N(i, 0, 4), N(i, 4, 4)), 4), Cases = Cases(8, 24, 502, 0, 255, 0x0F, 0xF0, 0x55, 0x56, 0x65, 0x9E),
-            Description = "The table shows the higher of two scores. MAX is the bigger of A and B (either one when they're equal).\n\nHint: subtract and look at the carry. When subtracting, it's 1 exactly when A is at least B. A NAND with nothing wired to it gives a steady 1." },
+            Description = "The table shows the higher of two scores. MAX is the bigger of A and B (either one when they're equal).\n\nHint: subtract and look at the carry. When subtracting, it's 1 exactly when A is at least B. HIGH gives a steady 1." },
         new() { Id = "distance", Kind = LevelKind.Contract, Budget = 140, Title = "Distance meter",
             Client = "Rotor Instruments", Contact = "Hugo Feld, sensors", Payout = 750, MinCredits = 1400, Requires = ["a-sub", "u-mux4"],
             Inputs = ["A", "B"], InputWidths = [4, 4], Outputs = ["D"], OutputWidths = [4],
             Spec = i => B4(Math.Abs(N(i, 0, 4) - N(i, 4, 4)), 4), Cases = Cases(8, 24, 503, 0, 255, 0x0F, 0xF0, 0x37, 0x73, 0x88),
-            Description = "Two position sensors, A and B. We need how far apart they are: D = A − B or B − A, whichever isn't negative.\n\nHint: work out both, then let the carry decide. A NAND with nothing wired to it gives a steady 1." },
+            Description = "Two position sensors, A and B. We need how far apart they are: D = A − B or B − A, whichever isn't negative.\n\nHint: work out both, then let the carry decide. HIGH gives a steady 1." },
         new() { Id = "totaliser", Kind = LevelKind.Contract, Budget = 90, Title = "Coin totaliser",
             Client = "CoinOp Vending", Contact = "Sal Moreno, owner", Payout = 700, MinCredits = 1400, Requires = ["r-reg4", "a-add4"],
             Inputs = ["COIN", "CLEAR"], InputWidths = [4, 1], Outputs = ["TOTAL"], OutputWidths = [4],
             Sequence = Ticks(5, [2, 3, 0, 5, 16, 1, 1, 4, 0, 8, 7, 16, 9, 9, 0, 3],
                 (i, s) => (B4(s, 4), i[4] ? 0 : (s + N(i, 0, 4)) & 15)),
-            Description = "The new machines take coins worth 0 to 15 and keep a running total.\n\nOn every tick, add COIN to TOTAL (wrapping past 15, the display only has one digit). On a tick where CLEAR is 1, set TOTAL back to 0 instead.\n\nTOTAL starts at 0.\n\nHint: a REG4 whose LOAD is held at 1 stores every tick. A NAND with nothing wired to it gives a steady 1." },
+            Description = "The new machines take coins worth 0 to 15 and keep a running total.\n\nOn every tick, add COIN to TOTAL (wrapping past 15, the display only has one digit). On a tick where CLEAR is 1, set TOTAL back to 0 instead.\n\nTOTAL starts at 0.\n\nHint: a REG4 whose LOAD is held at 1 stores every tick. HIGH gives a steady 1." },
 
         // Bitsy Robotics: a garage startup and its parcel robot, from the first job to the production run.
         new() { Id = "bitsy-bump", Kind = LevelKind.Contract, Budget = 20, Story = true, Title = "Bumpers",
@@ -665,7 +668,7 @@ public static class Library
             (level.Kind == LevelKind.Lesson && Career.ClockedChapters.Contains(level.Chapter) || level.Kind is LevelKind.Contract or LevelKind.Sandbox or LevelKind.Workshop);
         if (memory) list.Add("REG");
         // Splitting and joining buses: plain wiring, there from the first lesson with bus terminals on.
-        if (Career.TutorialDone(completed) || level.HasBuses) list.AddRange(["SPLIT4", "JOIN4"]);
+        if (Career.TutorialDone(completed) || level.HasBuses) list.AddRange(["HIGH", "SPLIT4", "JOIN4"]);
         // The bare clock signal, for latches built from gates: only where loops are allowed.
         if (memory && (level.IsSequential || level.IsSandbox)) list.Add("CLK");
         foreach (var l in Levels)

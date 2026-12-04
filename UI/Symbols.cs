@@ -86,6 +86,9 @@ public static class Symbols
             case "ZERO4":
                 Block(ctx, b, pen, fill, "=0");
                 break;
+            case "HIGH":
+                Block(ctx, b, pen, fill, "1");
+                break;
             case "SPLIT4":
                 Fan(ctx, b, pen, split: true);
                 break;

@@ -167,16 +167,16 @@ for (int b = 0; b < 4; b++) { Part("r" + b, "REG"); W($"r{b}.Q", "j.B" + b); if 
 W("IN:IN", "r0.D"); W("j.OUT", "OUT:Q");
 Check("Scrolling ticker");
 
-New("highscore"); Part("one", "NAND"); Part("as", "ADDSUB4"); Part("m", "MUX4");
+New("highscore"); Part("one", "HIGH"); Part("as", "ADDSUB4"); Part("m", "MUX4");
 W("one.Y", "as.SUB"); W("IN:A", "as.A"); W("IN:B", "as.B"); W("as.C", "m.SEL"); W("IN:B", "m.A"); W("IN:A", "m.B"); W("m.O", "OUT:MAX");
 Check("High-score keeper");
 
-New("distance"); Part("one", "NAND"); Part("ab", "ADDSUB4"); Part("ba", "ADDSUB4"); Part("m", "MUX4");
+New("distance"); Part("one", "HIGH"); Part("ab", "ADDSUB4"); Part("ba", "ADDSUB4"); Part("m", "MUX4");
 W("one.Y", "ab.SUB"); W("one.Y", "ba.SUB"); W("IN:A", "ab.A"); W("IN:B", "ab.B"); W("IN:B", "ba.A"); W("IN:A", "ba.B");
 W("ab.C", "m.SEL"); W("ba.S", "m.A"); W("ab.S", "m.B"); W("m.O", "OUT:D");
 Check("Distance meter");
 
-New("totaliser"); Part("one", "NAND"); Part("acc", "REG4"); Part("add", "ADD4"); Part("m", "MUX4");
+New("totaliser"); Part("one", "HIGH"); Part("acc", "REG4"); Part("add", "ADD4"); Part("m", "MUX4");
 W("one.Y", "acc.LOAD"); W("acc.Q", "add.A"); W("IN:COIN", "add.B"); W("add.S", "m.A"); W("IN:CLEAR", "m.SEL"); W("m.O", "acc.D"); W("acc.Q", "OUT:TOTAL");
 Check("Coin totaliser");
 

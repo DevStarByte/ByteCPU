@@ -103,8 +103,8 @@ jobs:
           | | Installer | No install |
           |---|---|---|
           | **Windows** | [ByteCPU-win-x64-Setup.exe]($dl/ByteCPU-win-x64-Setup.exe) | [Portable.zip]($dl/ByteCPU-win-x64-Portable.zip) |
-          | **macOS (Apple Silicon)** | [ByteCPU-osx-arm64-Setup.pkg]($dl/ByteCPU-osx-arm64-Setup.pkg) | [Portable.zip]($dl/ByteCPU-osx-arm64-Portable.zip) |
-          | **macOS (Intel)** | [ByteCPU-osx-x64-Setup.pkg]($dl/ByteCPU-osx-x64-Setup.pkg) | [Portable.zip]($dl/ByteCPU-osx-x64-Portable.zip) |
+          | **macOS (Apple Silicon)** | [ByteCPU-osx-arm64.dmg]($dl/ByteCPU-osx-arm64.dmg) · [Setup.pkg]($dl/ByteCPU-osx-arm64-Setup.pkg) | [Portable.zip]($dl/ByteCPU-osx-arm64-Portable.zip) |
+          | **macOS (Intel)** | [ByteCPU-osx-x64.dmg]($dl/ByteCPU-osx-x64.dmg) · [Setup.pkg]($dl/ByteCPU-osx-x64-Setup.pkg) | [Portable.zip]($dl/ByteCPU-osx-x64-Portable.zip) |
           | **Linux** | [ByteCPU-linux-x64.AppImage]($dl/ByteCPU-linux-x64.AppImage) | Arch: \`sudo pacman -S bytecpu\` from [devstarbyte] |
 
           Installed copies update themselves. The .nupkg and releases.*.json files are for the updater.

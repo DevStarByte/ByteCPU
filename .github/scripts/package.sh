@@ -8,6 +8,7 @@
 #            ByteCPU-win-x64-Portable.zip       no-install copy that still updates itself
 #   macOS    ByteCPU-osx-*-Setup.pkg            installer
 #            ByteCPU-osx-*-Portable.zip         ByteCPU.app in a zip
+#            ByteCPU-osx-*.dmg                  ByteCPU.app to drag onto Applications (window: packaging/macos)
 #   Linux    ByteCPU-linux-x64.AppImage         single-file app (needs squashfs-tools to build)
 #            ByteCPU-<version>-linux-x64.tar.gz plain build for the [devstarbyte] pacman repo
 #   all      ByteCPU-<version>-<rid>-full.nupkg, releases.<rid>.json, assets.<rid>.json
@@ -62,6 +63,16 @@ case "$rid" in
   osx-*)
     vpk pack "${common[@]}" --channel "$rid" \
       --mainExe ByteCPU --icon "$root/Assets/Icons/bytecpu.icns" --bundleId com.devstarbyte.bytecpu
+    # The same app as the Portable.zip, in a .dmg whose window looks like the game's board. dmgbuild lays
+    # it out without scripting Finder (unreliable on CI); the background is a 1x + @2x TIFF for Retina.
+    ditto -x -k "$out/ByteCPU-$rid-Portable.zip" "$work/dmg"
+    python3 -m venv "$work/venv"
+    "$work/venv/bin/pip" install --quiet "dmgbuild>=1.6,<2"
+    tiffutil -cathidpicheck "$root/packaging/macos/dmg-background.png" "$root/packaging/macos/dmg-background@2x.png" \
+      -out "$work/background.tiff"
+    "$work/venv/bin/dmgbuild" -s "$root/packaging/macos/dmg-settings.py" \
+      -D app="$work/dmg/ByteCPU.app" -D background="$work/background.tiff" -D icon="$root/Assets/Icons/bytecpu.icns" \
+      ByteCPU "$out/ByteCPU-$rid.dmg"
     ;;
   *)
     echo "unknown runtime: $rid" >&2
